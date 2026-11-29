@@ -1,6 +1,6 @@
 // Custom Robo Viewer: pick a robo body and colour, equip a gun, bomb, pod and legs.
-// Data: data/index.json + data/models/*.glb + data/tex/*.png, built by F:\Custom Robo Extract\tools\convert.py
-// and copied here by scripts/build_viewer.py.
+// Data: data/index.json + data/models/*.glb + data/tex/*.png, built by the
+// extract tools and copied here by scripts/build_viewer.py.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';

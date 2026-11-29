@@ -65,6 +65,7 @@ select{width:100%;background:#1d1d1d;color:var(--text);border:1px solid var(--li
 dialog{background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:10px;max-width:520px}
 dialog::backdrop{background:#0008}
 dialog h2{margin-top:0;font-size:16px}
+dialog a{color:var(--cta)}
 body.booting .sidebar{opacity:.5;pointer-events:none}
 
 .anim { margin-top: 8px; }
