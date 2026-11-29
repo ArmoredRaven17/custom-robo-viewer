@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { GunAttack, EffectLib, setParticles } from './attack.js?v=17';
-import { BombAttack, PodAttack } from './throw.js?v=14';
+import { BombAttack, PodAttack } from './throw.js?v=17';
 import { ParticleSystem } from './particles.js?v=2';
 import { Mover } from './move.js?v=5';
 import { effectInstance } from './attack.js?v=17';
@@ -325,7 +325,7 @@ const throwCtx = slot => ({
   onHit: h => attack.hitTarget(h ? { down: h.X.down, v: h.X.hit_params, from: h.from } : null),
 });
 const bombs = new BombAttack(throwCtx('bomb'));
-const pods = new PodAttack(throwCtx('pod'));
+const pods = new PodAttack({ ...throwCtx('pod'), onShowcase: () => reframe() });
 const acting = () => attack.acting || bombs.acting || pods.acting;
 const blocked = () => acting() || (typeof mover !== 'undefined' && mover.state === 'charge');
 
@@ -722,7 +722,7 @@ async function setPart(slot, id) {
 }
 
 // ---- part animations -----------------------------------------------------------------------------
-// Each part's action clip (decoded from its HSD AnimJoint, notesnimations.md in the extract folder). Most run from
+// Each part's action clip (decoded from its HSD AnimJoint, animations.md in the extract folder). Most run from
 // an action pose into the rest pose; a few (e.g. Standard Bomb) start at rest. Play holds the last frame; Rest shows
 // the rest pose with no clip applied.
 const anim = { playing: false, frame: null };
@@ -780,6 +780,19 @@ function playPartClip(slot) {
   a.mixer.update(0);
 }
 
+// Pod model row: the Show Pod model's flight clip (throw.js showcase), kept in step with its Play button and slider.
+function syncPodAnimUi() {
+  const sh = pods.show, m = sh && sh.model;
+  const end = m ? sh.end : 0, btn = $('podAnimPlay'), sl = $('podAnimFrame');
+  const disabled = !!sh && !end;                       // a pod with no flight clip (Play still shows the pod when off)
+  if (btn.disabled !== disabled) btn.disabled = disabled;
+  const label = sh && sh.playing && m ? 'Stop' : 'Play';
+  if (btn.textContent !== label) btn.textContent = label;
+  if (+sl.max !== (end || 10)) sl.max = end || 10;
+  if (sl.disabled !== !end) sl.disabled = !end;
+  if (m && document.activeElement !== sl) sl.value = sh.frame;
+}
+
 const PART_ANIM_SPEED = 0.25;   // part clips play at 1/4 speed (the old speed selector's default)
 function stepAnim(dt) {
   const speed = PART_ANIM_SPEED;
@@ -806,6 +819,7 @@ function applyView() {
 function bounds() {
   const box = new THREE.Box3();
   for (const o of [roboObj, ...Object.values(partObj)]) if (o) box.expandByObject(o);
+  if (pods.show && pods.show.model) box.expandByObject(pods.show.model.root);   // View > Show Pod
   return box;
 }
 
@@ -865,6 +879,11 @@ function updateFloor() {
   updateDownLift();
 }
 
+/** Frame the scene again from the camera's current angle (the Show Pod model came or went). */
+function reframe() {
+  frame(camera.position.clone().sub(controls.target).normalize().toArray());
+}
+
 function frame(dir = [0, 0.15, 1]) {
   if (!roboObj) return;
   rig.updateMatrixWorld(true);
@@ -921,7 +940,9 @@ function frameStep(dt) {
   if (!attack.busy && !bombs.busy && !pods.busy && mover.state === 'ground') attack.placeTarget();
   attack.update(dt);
   bombs.update(dt);
+  pods.showcase($('optPod').checked);   // View > Show Pod: the equipped pod's flight model beside the robo
   pods.update(dt);
+  syncPodAnimUi();
   // Turntable: orbit the camera round the target (the model stays put); 3.44 = the old 0.36 rad/s
   controls.autoRotate = $('optSpin').checked;
   controls.autoRotateSpeed = 3.44;
@@ -1212,6 +1233,7 @@ function wire() {
   // on body, pod and legs; focusing a part list does the same here.
   for (const s of SLOTS) $('sel-' + s).addEventListener('focus', () => menuStance(s));
   ['optGrid', 'optWire'].forEach(id => $(id).onchange = applyView);
+  $('optPod').onchange = e => { if (!e.target.checked) { pods.showcase(false); reframe(); } };   // on: reframes when loaded
   $('frontBtn').onclick = () => frame([0, 0.15, 1]);
   $('sideBtn').onclick = () => frame([1, 0.15, 0]);
   $('backBtn').onclick = () => frame([0, 0.15, -1]);
@@ -1223,6 +1245,11 @@ function wire() {
     poseAt(0);
     syncAnimUi();
   };
+  $('podAnimPlay').onclick = () => {
+    if (!$('optPod').checked) { $('optPod').checked = true; return; }   // the model plays from frame 0 as it loads
+    pods.showcasePlay(!(pods.show && pods.show.playing));
+  };
+  $('podAnimFrame').oninput = e => pods.showcaseFrame(Number(e.target.value));
   $('animFrame').oninput = e => { anim.playing = false; poseAt(Number(e.target.value)); syncAnimUi(); };
   // cycle the part stat chart through Gun / Bomb / Pod / Legs without touching the part lists
   const cycleStats = d => showPartStats(SLOTS[(SLOTS.indexOf(statSlot) + d + SLOTS.length) % SLOTS.length]);

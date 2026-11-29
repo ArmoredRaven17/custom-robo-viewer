@@ -72,6 +72,11 @@
             <div class="row"><button id="animPlay" class="btn tiny" title="Play each part's action clip from frame 0; it holds the last frame">Play</button></div>
             <input type="range" id="animFrame" min="0" max="10" step="0.25" value="10" title="Part animation frame">
           </div>
+          <div class="sub">Pod model</div>
+          <div class="anim">
+            <div class="row"><button id="podAnimPlay" class="btn tiny" title="Show the equipped pod beside the robo and play its flight animation from frame 0, at the game's rate">Play</button></div>
+            <input type="range" id="podAnimFrame" min="0" max="10" step="0.5" value="0" title="Pod flight animation frame">
+          </div>
           <div class="sub">Robo pose</div>
           <select id="motionSel" title="Robo pose or movement loop">
             <optgroup label="Stances">
@@ -111,6 +116,7 @@
           <label class="check"><input type="checkbox" id="optGrid" checked> Floor grid</label>
           <label class="check"><input type="checkbox" id="optWire"> Wireframe</label>
           <label class="check"><input type="checkbox" id="optTarget"> Target</label>
+          <label class="check" title="Show the equipped pod's flight model hovering beside the robo"><input type="checkbox" id="optPod"> Show Pod</label>
           <label class="range-row" title="Distance from the robo to the target">Distance <input type="range" id="targetDist" min="3" max="30" step="1" value="10"> <span id="targetDistVal">10</span></label>
           <div class="row"><button id="frontBtn" class="btn tiny">Front</button><button id="sideBtn" class="btn tiny">Side</button>
             <button id="backBtn" class="btn tiny">Back</button>
@@ -137,9 +143,9 @@
   <p><b>Load Outs:</b> save a robo. All of its selections are saved.</p>
   <p><b>Robo:</b> pick the body, view its stats and description, and see its Normal, Speed and Armor versions where it has them.</p>
   <p><b>Parts:</b> pick the gun, bomb, pod and legs, and view their stats and descriptions.</p>
-  <p><b>Animation:</b> watch animations such as the parts unfolding, idle, walking and running, with buttons for
+  <p><b>Animation:</b> watch animations such as the parts unfolding, the pod in flight, idle, walking and running, with buttons for
   firing the gun, bomb and pod, and for jumping.</p>
-  <p><b>View:</b> show the Oil Can target dummy, wireframe and floor grid, and reset or change the camera.</p>
+  <p><b>View:</b> show the Oil Can target dummy, the Pod model, wireframe and floor grid, and reset or change the camera.</p>
   <h3>Robo controls</h3>
   <table class="keys">
     <tr><th>Action</th><th>Key</th></tr>
@@ -158,6 +164,6 @@
   "three/addons/":"./vendor/three/examples/jsm/"
 }}
 </script>
-<script type="module" src="app.js?v=86"></script>
+<script type="module" src="app.js?v=89"></script>
 </body>
 </html>

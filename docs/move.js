@@ -9,7 +9,7 @@
 //   2  steerable dash (state 8): as 0 but it turns toward the stick (neutral here: straight); the Lightning Sky
 //      bodies and Ruhiel transform and fly (slot 10 is their change_skyer motion with the body animation).
 // Landing locks the robo for int(f7 * impact + f10-after-an-air-move) ticks, impact = sqrt(fall height / 6 units).
-// Collision charge (state 12, notesir-moves.md "Collision attack"): from the ground only; three phases of fixed speed
+// Collision charge (state 12, air-moves.md "Collision attack"): from the ground only; three phases of fixed speed
 // and elevation (homing toward the target in phases 0-1, one hold tick between phases), no gravity and no control.
 // Phase 1 is the hit window (once per charge, 3 ticks of hitstop); phases flagged as armour glow red. Once a
 // downward phase meets the floor the robo is grounded: vertical speed stripped, horizontal eased (x0.8 above 2 v).

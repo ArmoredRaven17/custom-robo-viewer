@@ -24,6 +24,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 const BLAST_RATE = 0.5;        // INFERRED: HSD default; the effect pool callback 0x80217958 is not read
 const BOMB_RATE = 1.5;         // INFERRED: rate 0.5, advanced in the update and both draw passes
 const POD_RATE = 0.5;          // rate 0.5, advanced once per tick
+// viewer only: the Show Pod model hovers this far beside the robo (robo half-width + the pod's half-width at its scale)
+const SHOWCASE_SIDE = sc => 0.75 + 0.35 * sc;
 const BOMB_STARTUP = 5;        // R+0xE2 = 4 at the press; the state runs from the next tick (0x8004AD9C)
 const POD_STATE = 10;          // R+0xE2 = 10 (s16 0x801C6C14)
 
@@ -406,6 +408,11 @@ export class PodAttack extends ThrowBase {
       if (++s.t >= POD_STATE) { this.seq = null; if (this.ctx.onPose) this.ctx.onPose(null); }
     }
     for (const it of this.items) this.stepPod(it);
+    const sh = this.show;
+    if (sh && sh.model && sh.playing) {
+      sh.frame = Math.min(sh.frame + POD_RATE, sh.end);
+      if (sh.frame >= sh.end) { sh.playing = false; sh.model.kill(); }   // the flight is over: its effect ends
+    }
     this.stepExplosions();
     this.items = this.items.filter(it => {
       const gone = it.state === 2 ? !it.expl.active : it.pos.lengthSq() > 120 * 120;
@@ -414,8 +421,63 @@ export class PodAttack extends ThrowBase {
     });
   }
 
+  /** View option (not in the game): one copy of the equipped pod's flight model beside the robo, facing the robo's
+   *  way and animating as it does in flight. Called every frame; cheap when unchanged.
+   *  Height: where the pod settles once launched, free (not locked on): the hover spring's rest height 0.01*hover +
+   *  0.3 above the floor (bomb-pod-attacks.md "Hover"). That splits ground pods (0.3-0.4: Standard, Spider,
+   *  Jumping, Beast...) from aerial ones (1.7-2.5: Sky Freeze, Float, Diving, Satellite, Umbrella); Jumping and Beast
+   *  rise and Diving and Satellite drop only once locked on.
+   *  Replay length: the pod's flight, launch + life ticks at POD_RATE (it explodes then), not the clip's own end
+   *  (480 / 720 frames), which no pod lives to see: its particle generators (gen_life 480 ticks) run out first. */
+  showcase(on) {
+    const part = on ? this.ctx.part() : null;
+    const id = part ? part.id : null;
+    if ((this.show ? this.show.id : null) === id) return;
+    if (this.show && this.show.model) { this.show.model.kill(); this.ctx.scene.remove(this.show.model.root); }
+    this.show = id === null ? null : { id, model: null, frame: 0, playing: true };
+    if (id === null) return;
+    const show = this.show;
+    this.load().then(() => {
+      show.pd = this.partData(id);
+      return show.pd ? this.ctx.lib.get(this.kind, id) : null;
+    }).then(fx => {
+      if (!fx || this.show !== show) return;
+      show.model = effectInstance(fx, 'proj');
+      show.end = Math.min(show.model.end, (show.pd.ground.launch_ticks + show.pd.life_ticks) * POD_RATE);
+      this.ctx.scene.add(show.model.root);
+      this.place();
+      if (this.ctx.onShowcase) this.ctx.onShowcase();
+    }).catch(() => {});
+  }
+
+  /** Show Pod replay (Animation panel): play the flight clip from frame 0 / stop, or hold one frame. */
+  showcasePlay(on = true) {
+    const s = this.show;
+    if (!s) return;
+    if (on) { if (s.model) s.model.kill(); s.frame = 0; }   // a fresh flight: the last one's generators stop
+    s.playing = on;
+  }
+  showcaseFrame(f) {
+    const s = this.show;
+    if (!s) return;
+    if (s.model && f < s.frame) s.model.kill();             // scrubbing back re-spawns the effect from there
+    s.playing = false;
+    s.frame = f;
+  }
+
   /** Pod matrix (0x80038760): +Z = heading, +Y up, never pitched or rolled; uniform scale record +0x113 / 100. */
   place() {
+    const s = this.show;
+    if (s && s.model) {
+      const r = this.ctx.robo();
+      const Z = r.fwd.setY(0).normalize(), Y = UP.clone();
+      const X = new THREE.Vector3().crossVectors(Y, Z).normalize();      // the robo's left
+      const sc = s.pd.model_scale;
+      const pos = r.pos.clone().addScaledVector(X, SHOWCASE_SIDE(sc)).addScaledVector(UP, s.pd.hover_equilibrium[0]);
+      s.model.root.matrix.makeBasis(X.multiplyScalar(sc), Y.multiplyScalar(sc), Z.multiplyScalar(sc)).setPosition(pos);
+      s.model.root.matrixWorldNeedsUpdate = true;
+      s.model.setFrame(s.frame);
+    }
     for (const it of this.items) {
       if (it.state !== 1) continue;
       const Z = it.heading.clone().setY(0).normalize(), Y = UP.clone();
