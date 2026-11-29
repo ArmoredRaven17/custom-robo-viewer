@@ -1249,7 +1249,7 @@ function wire() {
     if (k === 'c') { chargePress(); return; }
     if (k === 'f') fireGun();
     else if (k === 'b') fireBomb();
-    else if (k === 'p') firePod();
+    else if (k === 'g') firePod();
   });
   $('randBtn').onclick = () => {
     const pick = a => a[Math.floor(Math.random() * a.length)].id;

@@ -66,6 +66,11 @@ dialog{background:var(--bg2);color:var(--text);border:1px solid var(--line);bord
 dialog::backdrop{background:#0008}
 dialog h2{margin-top:0;font-size:16px}
 dialog a{color:var(--cta)}
+dialog h3{font-size:14px;margin:16px 0 6px}
+dialog table.keys{border-collapse:collapse;margin-bottom:12px}
+dialog table.keys th,dialog table.keys td{text-align:left;padding:4px 18px 4px 0;border-bottom:1px solid var(--line)}
+dialog table.keys th{color:var(--hint);font-weight:normal}
+dialog kbd{font:12px/1 monospace;padding:2px 6px;border:1px solid var(--line);border-radius:4px;background:var(--bg1)}
 body.booting .sidebar{opacity:.5;pointer-events:none}
 
 .anim { margin-top: 8px; }

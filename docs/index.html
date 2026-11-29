@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Custom Robo Viewer</title>
 <link rel="icon" type="image/png" href="data/ui/app_icon.png">
-<link rel="stylesheet" href="style.css?v=49">
+<link rel="stylesheet" href="style.css?v=50">
 </head>
 <body class="booting">
 <div id="app">
@@ -99,7 +99,7 @@
           <div class="sub">Attacks</div>
           <div class="row"><button id="fireBtn" class="btn tiny cta" title="Fire the equipped gun (F). Midair fires its air version">Fire</button>
             <button id="bombBtn" class="btn tiny cta" title="Launch the equipped bomb (B). Midair uses its air version">Bomb</button>
-            <button id="podBtn" class="btn tiny cta" title="Deploy the equipped pods (P). Midair uses their air launch">Pod</button></div>
+            <button id="podBtn" class="btn tiny cta" title="Deploy the equipped pods (G). Midair uses their air launch">Pod</button></div>
           <div class="hint" id="fireLabel"></div>
         </div>
       </section>
@@ -129,38 +129,26 @@
 
 <dialog id="about">
   <h2>Custom Robo Viewer</h2>
-  <p>Robos and parts from <i>Custom Robo</i> (GameCube, USA, GXCE01), read straight from the
-  disc: HAL Sysdolphin models, GX textures and the game's own names.</p>
+  <p>Robos and parts from <i>Custom Robo</i> (GameCube, USA, GXCE01), read straight from the disc: HAL Sysdolphin
+  models, GX textures and the game's own names.</p>
+  <p>The goal was a simple viewer for looking at the robo models, and a chance to explore decoding a game other than
+  Monster Hunter.</p>
   <p><b>AI Use:</b> Anthropic's <a href="https://claude.com/claude-code" target="_blank" rel="noopener">Claude Code</a> was used for decoding the ROMs, extracting assets, code generation and code assistance. <strong>However, this app was manually reviewed, tested, validated and revised by me.</strong></p>
-  <p><b>Placement</b> is read from the game's battle code. Each part root is placed on a robo bone (gun: right
-  forearm, bomb: left forearm, pods: torso, legs: both knees and feet), offset and scaled by that robo's own mount
-  record. Parts idle in their rest pose. Each part's own action clip is decoded from the game's keyframes; play it or scrub it under Animation.</p>
-  <p><b>Motions</b>: Idle, Gun drawn and Bomb drawn are the stances the game's parts menu plays (read from its code);
-  choosing the Gun or Bomb list switches to its stance and the others to idle, as the menu's cursor does. The poses are
-  built by a translation of the game's own pose code from its motion data, each robo's proportions and hip height.</p>
-  <p><b>Gun attack</b>: Fire (or F) shoots the equipped gun the way the battle code does, read from each gun's fire
-  data: volleys, rounds, fan, homing and up to five flight phases, with the game's projectile and muzzle-flash models.
-  The Midair stance fires the gun's air version, any other stance its ground version. As in the game, the robo holds
-  its firing pose through the volleys and plays its recoil motion once, over the gun's recovery time. The target is Oil Can with the
-  Can parts, in wireframe, at the set distance, hit with its own body radius; there are no walls or arena edge, and the
-  robo fires from its stance without aiming at the target. Guns with a ribbon trail draw it as the game samples it, and
-  the particle effects (the Flame Gun's flame, sparks and smoke on projectiles, every hit and explosion burst) run the
-  game's own particle programs. Random values differ from the game's, so no two shots look exactly alike.</p>
-  <p><b>Load Outs</b> keep your robos: the one on screen saves itself as you change it (parts, colour, pose and camera),
-  and clicking another switches to it. New starts from Ray 01, Copy duplicates the one on screen. They are kept in this
-  browser; a shared link with a different robo arrives as a new load out.</p>
-  <p><b>Jump</b> (Space): hold for height, then press again in the air for the body's air move, read from the game's
-  records: a straight dash, an air jump, or the steerable dash (the Lightning Sky bodies and Ruhiel transform and fly).
-  Landing locks the robo for a time that grows with the fall. The legs part supplies the boost flame at the knees, the
-  landing dust and the run dust; its numbers (jump height, gravity, dash length) blend with the body's. Return puts
-  the robo back where it started. The stick is neutral here, so air moves go straight ahead.</p>
-  <p><b>Charge</b> (C) is the body's Collision attack from its record: three phases of set speed and angle, homing on the
-  target in the first two, hitting once in the second; armoured phases glow red. The body's own aura and impact
-  effects play with it.</p>
-  <p><b>Bomb and Pod</b> (B, P) launch the equipped bomb or pods the same way, from each part's record: a bomb arcs to a
-  point on the floor part of the way to the target and explodes near it or after its fuse; pods fly out, hover and
-  home in, locking on within range. Both use the game's own models and explosion growth. The bomb is released at once
-  (no aiming with the stick), and there are no walls.</p>
+  <p><b>Load Outs:</b> save a robo. All of its selections are saved.</p>
+  <p><b>Robo:</b> pick the body, view its stats and description, and see its Normal, Speed and Armor versions where it has them.</p>
+  <p><b>Parts:</b> pick the gun, bomb, pod and legs, and view their stats and descriptions.</p>
+  <p><b>Animation:</b> watch animations such as the parts unfolding, idle, walking and running, with buttons for
+  firing the gun, bomb and pod, and for jumping.</p>
+  <p><b>View:</b> show the Oil Can target dummy, wireframe and floor grid, and reset or change the camera.</p>
+  <h3>Robo controls</h3>
+  <table class="keys">
+    <tr><th>Action</th><th>Key</th></tr>
+    <tr><td>Fire Gun</td><td><kbd>F</kbd></td></tr>
+    <tr><td>Fire Bomb</td><td><kbd>B</kbd></td></tr>
+    <tr><td>Fire Pod</td><td><kbd>G</kbd></td></tr>
+    <tr><td>Charge Attack</td><td><kbd>C</kbd></td></tr>
+    <tr><td>Jump</td><td><kbd>Space</kbd></td></tr>
+  </table>
   <form method="dialog"><button class="btn tiny">Close</button></form>
 </dialog>
 
@@ -170,6 +158,6 @@
   "three/addons/":"./vendor/three/examples/jsm/"
 }}
 </script>
-<script type="module" src="app.js?v=85"></script>
+<script type="module" src="app.js?v=86"></script>
 </body>
 </html>
