@@ -95,12 +95,35 @@
               <option value="win_2">Win 2</option>
               <option value="lose">Lose</option>
               <option value="getup" title="The body's power-up motion, which it also plays getting up after a knockdown">Power up</option>
+              <option value="win_1_unused" hidden title="* In the game files but never used: Rahu II and III play Rahu I's motions">Win 1 *</option>
+              <option value="win_2_unused" hidden title="* In the game files but never used: Rahu II and III play Rahu I's motions">Win 2 *</option>
+              <option value="lose_unused" hidden title="* In the game files but never used: Rahu II and III play Rahu I's motions">Lose *</option>
+              <option value="charge_unused" hidden title="* In the game files but never used: Rahu II and III play Rahu I's charge">Charge *</option>
             </optgroup>
             <optgroup label="Movement">
               <option value="walk">Walk</option>
               <option value="run">Run</option>
               <option value="walk_back">Walk back</option>
               <option value="run_back">Run back</option>
+            </optgroup>
+            <optgroup label="Facing the target" title="The loops the game plays while the robo moves facing its target">
+              <option value="walk_aim">Walk, aiming</option>
+              <option value="run_aim">Run, aiming</option>
+              <option value="walk_back_aim">Walk back, aiming</option>
+              <option value="run_back_aim">Run back, aiming</option>
+              <option value="run_guard" title="Played while the target is firing">Run, guarding</option>
+              <option value="run_back_guard" title="Played while the target is firing">Run back, guarding</option>
+            </optgroup>
+            <optgroup label="Turns" title="Turning in place to face the aim point">
+              <option value="gun_l90">Gun, turn left</option>
+              <option value="gun_r90">Gun, turn right</option>
+              <option value="bomb_l90">Bomb, turn left</option>
+              <option value="bomb_r90">Bomb, turn right</option>
+            </optgroup>
+            <optgroup label="Falls" title="They play once and hold">
+              <option value="fall_back_wall" title="Knocked into a wall from behind. In the game files but never picked by the game">Into a wall, from behind</option>
+              <option value="fall_front_wall" title="Knocked into a wall from the front. In the game files but never picked by the game">Into a wall, from the front</option>
+              <option value="fall_magma">Into magma</option>
             </optgroup>
           </select>
           <div class="row" id="motionReplayRow" hidden><button id="motionReplay" class="btn tiny" title="Play this motion again from the start">Replay</button></div>
@@ -171,6 +194,6 @@
   "three/addons/":"./vendor/three/examples/jsm/"
 }}
 </script>
-<script type="module" src="app.js?v=90"></script>
+<script type="module" src="app.js?v=91"></script>
 </body>
 </html>

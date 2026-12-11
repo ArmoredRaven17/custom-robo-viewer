@@ -209,11 +209,13 @@ function setupRoboMotions(obj) {
   roboAnim.mixer = clips.length ? new THREE.AnimationMixer(obj) : null;
   roboAnim.fps = (index.robos[state.robo].motions || {}).fps || 30;
   for (const c of clips) roboAnim.actions[c.name] = roboAnim.mixer.clipAction(c);
+  for (const n of TURN_CLIPS) if (roboAnim.actions[n]) roboAnim.actions[n].timeScale = 2;
   const has = !!clips.length;
   $('motionSel').disabled = !has;
   for (const o of $('motionSel').options) {
     o.disabled = !roboAnim.actions[o.value];
-    if (o.value === 'fly') o.hidden = !roboAnim.actions.fly;       // Lightning Sky bodies and Ruhiel only
+    // Fly: Lightning Sky bodies and Ruhiel only; the * motions: Rahu II and III only
+    if (o.value === 'fly' || o.value.endsWith('_unused')) o.hidden = !roboAnim.actions[o.value];
   }
   // keep the pose chosen for the previous robo (Fly only exists on the transforming bodies; others fall back to idle)
   const chosen = roboAnim.selected;
@@ -226,8 +228,15 @@ function setupRoboMotions(obj) {
 const MENU_BLEND = { idle: 7, gun: 3, bomb: 3, walk: 6, run: 6, walk_back: 6, run_back: 6, air: 6 };
 // Played once and held on their last frame (Replay restarts them): the flying transformation and each body's own
 // win / lose / power-up motions (record slots 33, 34, 32, 31). Their blend in is a viewer choice, like the loops'.
-const ONE_SHOT = new Set(['fly', 'win_1', 'win_2', 'lose', 'getup']);
-for (const k of ['win_1', 'win_2', 'lose', 'getup']) MENU_BLEND[k] = 6;
+// Also the falls (wall, magma) and Rahu II / III's own unused motions (marked * in the menu).
+const ONE_SHOT = new Set(['fly', 'win_1', 'win_2', 'lose', 'getup', 'fall_back_wall', 'fall_front_wall', 'fall_magma',
+  'win_1_unused', 'win_2_unused', 'lose_unused', 'charge_unused']);
+const FALL_CLIPS = ['fall_back_wall', 'fall_front_wall', 'fall_magma'];
+// Turns (record slots 23 / 24 gun, 14 / 15 bomb): the game advances them 1.0 frame per 60 Hz tick while the robo turns,
+// twice the clip's 30 fps; looped here, as the robo keeps turning.
+const TURN_CLIPS = ['gun_l90', 'gun_r90', 'bomb_l90', 'bomb_r90'];
+for (const k of [...ONE_SHOT, ...TURN_CLIPS, 'walk_aim', 'run_aim', 'walk_back_aim', 'run_back_aim', 'run_guard',
+  'run_back_guard']) if (k !== 'fly') MENU_BLEND[k] = 6;
 function playMotion(name, fade) {
   if (fade === undefined) fade = (MENU_BLEND[name] || 0) / (roboAnim.fps || 30);
   const A = roboAnim.actions;
@@ -625,8 +634,10 @@ function legsPos() {
 }
 function gaitFor(name) {
   const mv = index.robos[state.robo].move;
-  const base = name.replace('_back', '');
-  if (!mv || (base !== 'walk' && base !== 'run')) return null;
+  // walk / run, forward or back, plain or facing the target (_aim) or guarding (_guard): one gait formula
+  const m = /^(walk|run)(_back)?(?:_aim|_guard)?$/.exec(name);
+  if (!mv || !m) return null;
+  const base = m[1];
   const [lo, mid, hi] = mv.speed, p = legsPos();
   const S = Math.trunc(p <= 100 ? lo + (p * (mid - lo)) / 100 : mid + ((p - 100) * (hi - mid)) / 100);
   const legRatio = mv.legLength / MOVE.legRef;
@@ -636,7 +647,7 @@ function gaitFor(name) {
   const step = MOVE.fps * MOVE.stride * v / legRatio;
   const runs = step / MOVE.fps > MOVE.kSpeed;
   const framesPerTick = runs ? step * MOVE.runRate : step;
-  return { speed: v * MOVE.kPos * MOVE.tick * (name.endsWith('_back') ? -1 : 1),   // model units / s along facing
+  return { speed: v * MOVE.kPos * MOVE.tick * (m[2] ? -1 : 1),   // model units / s along facing
            rate: framesPerTick * MOVE.tick / MOVE.fps };                            // × the clip's 30 fps
 }
 
@@ -867,8 +878,10 @@ const roboFloorClip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 function updateDownLift() {
   downLift = 0;
   const down = !!roboObj && DOWN_POSES.includes(roboAnim.selected);
+  // the falls end lying down too: parts reaching below the floor are cut off as for the Down poses (no lift)
+  const clip = down || (!!roboObj && FALL_CLIPS.includes(roboAnim.selected));
   for (const o of [roboObj, ...Object.values(partObj)]) if (o) eachMaterial(o, m => {
-    const want = down ? [roboFloorClip] : null;
+    const want = clip ? [roboFloorClip] : null;
     if ((m.clippingPlanes || null) !== want && !(m.clippingPlanes && want)) { m.clippingPlanes = want; m.needsUpdate = true; }
   });
   if (!down || floorY === null) return;
