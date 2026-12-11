@@ -224,6 +224,10 @@ function setupRoboMotions(obj) {
 // Blend times from the parts menu (DOL 0x800528B8): idle blends in over 7 frames, the gun/bomb stances over 3.
 // The walk/run loops and the midair pose use 6 frames: a viewer choice (the battle code's blend is not read).
 const MENU_BLEND = { idle: 7, gun: 3, bomb: 3, walk: 6, run: 6, walk_back: 6, run_back: 6, air: 6 };
+// Played once and held on their last frame (Replay restarts them): the flying transformation and each body's own
+// win / lose / power-up motions (record slots 33, 34, 32, 31). Their blend in is a viewer choice, like the loops'.
+const ONE_SHOT = new Set(['fly', 'win_1', 'win_2', 'lose', 'getup']);
+for (const k of ['win_1', 'win_2', 'lose', 'getup']) MENU_BLEND[k] = 6;
 function playMotion(name, fade) {
   if (fade === undefined) fade = (MENU_BLEND[name] || 0) / (roboAnim.fps || 30);
   const A = roboAnim.actions;
@@ -232,8 +236,8 @@ function playMotion(name, fade) {
   const prev = roboAnim.current;
   if (next) {
     next.reset();
-    // the stances loop (held); the flying transformation plays once and holds its last frame
-    next.setLoop(name === 'fly' ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
+    // the stances loop (held); the one-shot motions play once and hold their last frame
+    next.setLoop(ONE_SHOT.has(name) ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
     next.clampWhenFinished = true;
     next.play();
     if (prev && prev !== next && fade) prev.crossFadeTo(next, fade, false);
@@ -243,6 +247,7 @@ function playMotion(name, fade) {
   roboAnim.current = next;
   if (next) roboAnim.selected = name;
   if (next) $('motionSel').value = name;
+  $('motionReplayRow').hidden = !(next && ONE_SHOT.has(name));
 }
 
 // ---- gun attack -------------------------------------------------------------------------------------
@@ -1256,6 +1261,7 @@ function wire() {
   $('statPrev').onclick = () => cycleStats(-1);
   $('statNext').onclick = () => cycleStats(1);
   $('themeBtn').onclick = () => setTheme((themeIndex() + 1) % THEMES.length);
+  $('motionReplay').onclick = () => { const n = roboAnim.selected; if (n && roboAnim.actions[n]) playMotion(n, 0); };
   $('motionSel').onchange = e => { playMotion(e.target.value, e.target.value === 'fly' ? 0.1 : undefined); updateDownLift(); loadouts.bank(); };
   $('fireBtn').onclick = fireGun;
   $('bombBtn').onclick = fireBomb;

@@ -90,6 +90,12 @@
               <option value="down">On its back</option>
               <option value="down_face">Face down</option>
             </optgroup>
+            <optgroup label="Results" title="Each body's own motions; they play once and hold">
+              <option value="win_1">Win 1</option>
+              <option value="win_2">Win 2</option>
+              <option value="lose">Lose</option>
+              <option value="getup" title="The body's power-up motion, which it also plays getting up after a knockdown">Power up</option>
+            </optgroup>
             <optgroup label="Movement">
               <option value="walk">Walk</option>
               <option value="run">Run</option>
@@ -97,6 +103,7 @@
               <option value="run_back">Run back</option>
             </optgroup>
           </select>
+          <div class="row" id="motionReplayRow" hidden><button id="motionReplay" class="btn tiny" title="Play this motion again from the start">Replay</button></div>
           <div class="sub">Moves</div>
           <div class="row"><button id="jumpBtn" class="btn tiny cta" title="Jump (Space). Hold for height; press again in the air for the body's air move (dash, air jump or flying dash)">Jump</button>
             <button id="chargeBtn" class="btn tiny cta" title="Collision charge (C): the body's own charge attack, from the ground">Charge</button>
@@ -143,7 +150,7 @@
   <p><b>Load Outs:</b> save a robo. All of its selections are saved.</p>
   <p><b>Robo:</b> pick the body, view its stats and description, and see its Normal, Speed and Armor versions where it has them.</p>
   <p><b>Parts:</b> pick the gun, bomb, pod and legs, and view their stats and descriptions.</p>
-  <p><b>Animation:</b> watch animations such as the parts unfolding, the pod in flight, idle, walking and running, with buttons for
+  <p><b>Animation:</b> watch animations such as the parts unfolding, the pod in flight, idle, walking, running and each robo's own win and lose motions, with buttons for
   firing the gun, bomb and pod, and for jumping.</p>
   <p><b>View:</b> show the Oil Can target dummy, the Pod model, wireframe and floor grid, and reset or change the camera.</p>
   <h3>Robo controls</h3>
@@ -164,6 +171,6 @@
   "three/addons/":"./vendor/three/examples/jsm/"
 }}
 </script>
-<script type="module" src="app.js?v=89"></script>
+<script type="module" src="app.js?v=90"></script>
 </body>
 </html>
