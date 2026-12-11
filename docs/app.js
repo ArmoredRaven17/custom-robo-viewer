@@ -972,15 +972,20 @@ function frameStep(dt) {
 function status(s) { $('status').textContent = s; }
 
 // ---- UI ------------------------------------------------------------------------------------------
-function label(x) { return x.name + (x.tag === 'illegal' ? ' ★' : ''); }
+// The game's "illegal" flag: a warning sign after the name (U+26A0 + emoji presentation, since an <option> can hold
+// only text), and a tooltip saying what it means.
+const ILLEGAL_MARK = '\u26A0\uFE0F';
+const ILLEGAL_TIP = 'Illegal: barred from restricted play in the game';
+function label(x) { return x.name + (x.tag === 'illegal' ? ' ' + ILLEGAL_MARK : ''); }
+function tip(x, plain = '') { return x.tag === 'illegal' ? (plain ? plain + ' (' + ILLEGAL_TIP + ')' : ILLEGAL_TIP) : plain; }
 
 // Every part is listed: the game's "illegal" flag only bars parts from restricted play, so the viewer shows them all
-// (still starred).
+// (still marked).
 function fillParts() {
   for (const s of SLOTS) {
     const sel = $('sel-' + s);
     sel.innerHTML = '<option value="-1">— none —</option>' + index.parts[s]
-      .map(p => `<option value="${p.id}">${label(p)}</option>`).join('');
+      .map(p => `<option value="${p.id}"${tip(p) ? ` title="${tip(p)}"` : ''}>${label(p)}</option>`).join('');
     sel.value = String(state[s]);
   }
 }
@@ -1089,7 +1094,7 @@ function fillFamilies() {
   };
   $('roboOpts').innerHTML = fams[fi].robos.map(o => {
     const r = index.robos[o.id];
-    return `<button class="robo-opt${o.id === state.robo ? ' on' : ''}" data-id="${o.id}" title="${r.name}">` +
+    return `<button class="robo-opt${o.id === state.robo ? ' on' : ''}" data-id="${o.id}" title="${tip(r, r.name)}">` +
       `${badge(o.type)}<span>${label(r)}</span></button>`;
   }).join('');
   $('roboOpts').querySelectorAll('.robo-opt').forEach(b => b.onclick = () => {
