@@ -972,12 +972,15 @@ function frameStep(dt) {
 function status(s) { $('status').textContent = s; }
 
 // ---- UI ------------------------------------------------------------------------------------------
-// The game's "illegal" flag: a warning sign after the name (U+26A0 + emoji presentation, since an <option> can hold
-// only text), and a tooltip saying what it means.
-const ILLEGAL_MARK = '\u26A0\uFE0F';
-const ILLEGAL_TIP = 'Illegal: barred from restricted play in the game';
-function label(x) { return x.name + (x.tag === 'illegal' ? ' ' + ILLEGAL_MARK : ''); }
-function tip(x, plain = '') { return x.tag === 'illegal' ? (plain ? plain + ' (' + ILLEGAL_TIP + ')' : ILLEGAL_TIP) : plain; }
+// The marks the game's font draws after some names (READ: message font, Shift-JIS 81 8F and 81 88), as emoji since
+// an <option> can hold only text, each with a tooltip: 81 8F is a warning triangle (the "illegal" flag), 81 88 a
+// tipped-over can (the Can series).
+const MARKS = {
+  illegal: { mark: '\u26A0\uFE0F', tip: 'Illegal: barred from restricted play in the game' },
+  can: { mark: '\u{1F6E2}\uFE0F', tip: 'Can series' },   // oil drum: no can emoji matches the game's mark
+};
+function label(x) { const m = MARKS[x.tag]; return x.name + (m ? ' ' + m.mark : ''); }
+function tip(x, plain = '') { const m = MARKS[x.tag]; return m ? (plain ? plain + ' (' + m.tip + ')' : m.tip) : plain; }
 
 // Every part is listed: the game's "illegal" flag only bars parts from restricted play, so the viewer shows them all
 // (still marked).
