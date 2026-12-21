@@ -52,7 +52,128 @@ export const BASES = {
 export const DEFAULTS ={ on: false, mode: 'set', hue: 28, sat: 1, light: 1, grey: 0.25, dark: 0.025, strength: 1, parts: false };
 export const tint = { ...DEFAULTS };
 
-const PART_ON = { value: 0 };             // parts have their own switch; the other settings are shared
+// Part Coloring (the GC port, robocol.c): each part takes one colour from the port's list, set as the hue of all its
+// coloured texels (greys, saturation < 0.25, and darks kept). The list: 0-4 the game's colours as hues (0 Original =
+// the part as the game has it), then 5 on the Accents the game's five do not have (PART_EXTRA: no colour twice,
+// Raven 2026-12-21). One colour per slot.
+export const PART_GAME = [{ name: 'Original', hue: -1 }, { name: 'Red', hue: 356 }, { name: 'Blue', hue: 220 },
+  { name: 'Green', hue: 115 }, { name: 'Yellow', hue: 50 }];
+export const PART_EXTRA = PRESETS.filter(p => !PART_GAME.some(g => g.hue === p.hue));
+export const PART_LIST = [...PART_GAME, ...PART_EXTRA];   // the port's part colour list, in its order
+export const partColour = { gun: 0, bomb: 0, pod: 0, legs: 0 };
+export function partHue(k) { return (PART_LIST[k] || PART_GAME[0]).hue; }
+// Dusky colours that take the part colour in full (Raven, 2026-12-21): by slot and part id, a hue range (degrees) in the
+// part's texture, or a list of up to two; texels in them with saturation > 0.08, not near black, take the colour as the robo's colour layer
+// does, not faded out near grey (which left tinges of their own colour). Copies in the extract's part_sheet.py and
+// the port's robo_tex.py (PART_TAKE).
+export const PART_TAKE = {
+  gun: { 2: [70, 150],                          // Gatling Gun: the dusky green panels
+         4: [330, 30],                          // Sniper Gun: the brown-red stock and light red highlights (330 round to 30)
+         18: [235, 305],                        // Needle Gun: the dusky purple body and its paler highlights
+         29: [175, 235],                        // Meteor Storm Gun: the dull blue shading and streaks
+         35: [[90, 150], [225, 255]],           // Right Pulse Gun: the dusky green lights and clamp, and the blue body's dull streaks
+         39: [[320, 30], [130, 190]],           // Left 5-Way Gun: the red-brown body, the pink panels (330 round to 30) and the green lights
+         40: [[200, 260], [130, 190]],          // Right 5-Way Gun: the slate blue body and pale blue panels, and the green lights
+         46: [215, 265],                        // Raptor Gun: the dull blue body (its yellow lights take the colour anyway; the white, near grey, is left alone)
+         47: [300, 25],                         // Waxing Arc Gun: the red and magenta body, its pale pink trim and the orange L (300 round to 25)
+         48: [[200, 300], [350, 25]],           // Waning Arc Gun: the purple and pale blue body and trim, and the orange R (350 round to 25)
+  },
+  bomb: { 0: [[340, 65], [165, 185]],           // Standard Bomb: the red body and yellow panel (340 round to 65), and the cyan light
+          1: [85, 175],                         // Standard Bomb F: the green body and its pale green highlights
+          2: [180, 250],                        // Standard Bomb S: the dull blue body and the pale blue panel
+          9: [45, 175],                         // Right Wave Bomb: the green body's dusky shading, the yellow vent and the mint lights
+          10: [45, 175],                        // Left Wave Bomb: as the Right
+          32: [[165, 195], [290, 310]],         // Standard Bomb K: the cyan body, and the magenta light
+          35: [140, 190],                       // Standard Bomb X: the pale mint body
+          38: [[240, 290], [45, 175]],  // Waxing Arc Bomb: the dusky purple panels, and the yellow vent and mint lights
+          39: [[250, 330], [45, 175]] },  // Waning Arc Bomb: the dusky pink panels, and the yellow vent and mint lights
+  pod: { 6: [60, 118],                          // Cockroach Pod H: the green body's dusky edges and highlights
+         7: [[10, 45], [145, 172]],             // Dolphin Pod: the tan and orange panels, and the teal lights (the near-grey body is left alone)
+         8: [[145, 225], [10, 45]],             // Dolphin Pod G: the dusky teal body and lights, and the orange panels
+         13: [[235, 320], [10, 205]],           // Feint Pod F: the dusky purple body, and the yellow trim, blue panels and the edges between them (the bluish metal, 210 up, is left alone)
+         15: [[175, 290], [25, 60]],            // Float Pod F: the dusky purple body, its pale rims and the cyan lights' edges, and the yellow panels
+         22: [[40, 110], [335, 15]],            // Beast Pod F: the dull edges of the green and yellow, and of the red, turned in full with the rest (PART_SHIFT)
+         23: [[245, 300], [40, 75]],            // Trio Pod H: the dusky purple body, and the yellow panels
+         25: [[145, 220], [25, 45]],            // Reflection Pod: the blue body and mint trim, and the orange panels
+         40: [145, 5] },                        // Orca Pod: the pink body, dark red panels, teal lights and the edges between them (145 round to 5)
+  legs: { 1: [[200, 330], [25, 60]],            // High Jump Legs: the dusky purple body and the lavender cast of its white plates, and the yellow lights and tip
+          14: [[200, 10], [145, 185]] },        // Eclipse Legs: the pink body, dull indigo panels and red trim (200 round to 10), and the teal panels
+};
+// Second colours hue-shifted with the part colour instead of set to it (Raven, 2026-12-21): by slot and part id, the
+// part's main hue and up to two hue ranges (from > to: round through 0); texels in them (saturation > 0.2) turn by
+// (part colour - main), keeping their difference from the body. An optional third value: lightness times this
+// (colours only) when the part colour is within NEAR degrees of the main hue, so it still reads as a change. Copies in
+// the extract's part_sheet.py and the port's robo_tex.py (PART_SHIFT).
+export const PART_SHIFT = {
+  gun: { 8: [49, [[330, 20], [100, 180]], 0.7],    // Dragon Gun: the red flames and the green orb / teal eye (main
+                                                     // yellow); Yellow darker (Raven)
+         15: [49, [], 0.7],                          // Eagle Gun: Yellow darker (Raven); no hues turned
+         31: [357, [[235, 310]], 0.7],               // Gravity Gun: the purple barrel (and the dark purple panel, which
+                                                     // shares its hues), turned from the red body; Red darker (Raven)
+         45: [60, [[35, 105], [110, 175]], 0.7],     // Wyrm Gun: the yellow and the green light and gem, turned from the
+                                                     // yellow (the silver is left alone: data/keep/parts/gun_45.png); Yellow darker (Raven)
+  },
+  bomb: { 17: [31, [], 0.7] },                       // Gemini Bomb P: Orange darker (Raven), as it is the bomb's own orange
+  pod: { 22: [0, [[0, 360]], 0.7] },                // Beast Pod F: the whole model turned together from its red boxes (Raven), so its lime heads, yellow lights and rainbow flame keep their differences; Red darker, as it is the boxes' own
+};
+// Pieces of parts left alone (Raven, 2026-12-21: Eagle Gun's yellow lights): soft masks the size of the part's texture
+// (white = left alone), made by the extract's tools/part_keep.py, one source for the sheets, this viewer and the port.
+// data/keep/parts/index.json lists them.
+let partKeepList = null;
+const partKeepWant = {}, partKeepCache = new Map();
+fetch('data/keep/parts/index.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : [])).catch(() => [])
+  .then(l => { partKeepList = new Set(l.map(([s, i]) => s + '_' + i)); for (const s in partKeepWant) loadPartKeep(s, partKeepWant[s]); });
+function loadPartKeep(slot, id) {
+  partKeepWant[slot] = id;
+  if (!partKeepList) return;
+  const u = partU(slot), key = slot + '_' + id;
+  if (!partKeepList.has(key)) { u.uTintPKeepOn.value = 0; return; }
+  if (!partKeepCache.has(key)) {
+    const t = keepLoader.load('data/keep/parts/' + slot + '_' + String(id).padStart(2, '0') + '.png?v=' + Date.now());
+    t.flipY = false; t.colorSpace = THREE.NoColorSpace;
+    t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false;
+    partKeepCache.set(key, t);
+  }
+  u.uTintPKeepTex.value = partKeepCache.get(key);
+  u.uTintPKeepOn.value = 1;
+}
+const PART_U = {};
+const partU = slot => PART_U[slot] || (PART_U[slot] = { uTintOn: { value: 0 }, uTintHue: { value: 0 },
+  uTintTake: { value: new THREE.Vector3(0, 0, 0) }, uTintTake2: { value: new THREE.Vector2(2, 2) }, uTintPMain: { value: new THREE.Vector3(0, 0, 1) },
+  uTintPRange: { value: new THREE.Vector4(2, 2, 2, 2) }, uTintPKeepTex: { value: BLANK }, uTintPKeepOn: { value: 0 } });
+const NO_TAKE = { value: new THREE.Vector3(0, 0, 0) }, NO_TAKE2 = { value: new THREE.Vector2(2, 2) }, NO_PMAIN = { value: new THREE.Vector3(0, 0, 1) },
+  NO_PRANGE = { value: new THREE.Vector4(2, 2, 2, 2) }, NO_PKEEP = { value: 0 };
+// Called when a part is put in a slot (id < 0: none).
+export function setPartId(slot, id) {
+  const t0 = (PART_TAKE[slot] || {})[id], sh = (PART_SHIFT[slot] || {})[id], u = partU(slot);
+  const ts = !t0 ? [] : Array.isArray(t0[0]) ? t0 : [t0], t = ts[0], t2 = ts[1] || [720, 720];   // one range or two
+  u.uTintTake.value.set(t ? 1 : 0, t ? t[0] / 360 : 0, t ? t[1] / 360 : 0);
+  u.uTintTake2.value.set(t2[0] / 360, t2[1] / 360);
+  u.uTintPMain.value.set(sh ? 1 : 0, sh ? sh[0] / 360 : 0, sh && sh.length > 2 ? sh[2] : 1);
+  const rg = sh ? sh[1] : [], a = rg[0] || [720, 720], b = rg[1] || [720, 720];
+  u.uTintPRange.value.set(a[0] / 360, a[1] / 360, b[0] / 360, b[1] / 360);
+  loadPartKeep(slot, id);
+}
+const PART_FIXED = { uTintMode: { value: 0 }, uTintSat: { value: 1 }, uTintLight: { value: 1 }, uTintGrey: { value: 0.25 },
+  uTintDark: { value: 0.025 }, uTintStr: { value: 1 } };
+export function syncParts(on) {
+  for (const s in partColour) {
+    const h = on ? partHue(partColour[s]) : -1, u = partU(s);
+    u.uTintOn.value = h >= 0 ? 1 : 0;
+    u.uTintHue.value = Math.max(h, 0) / 360;
+  }
+}
+export function partsToHash() {
+  const v = Object.values(partColour);
+  return v.some(k => k) ? v.join(',') : '';
+}
+export function partsFromHash(str) {
+  const v = (str || '').split(',').map(Number);
+  Object.keys(partColour).forEach((s, i) => {
+    const k = v[i];
+    partColour[s] = Number.isInteger(k) && k >= 0 && k < PART_LIST.length ? k : 0;
+  });
+}
 // The body's change layer: 1 where the game's five colours of this robo differ, 0 where all five are the same (faces,
 // metal, greys). Only texels that change are tinted. Parts have one colour in the game, so they get no layer.
 const BLANK = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
@@ -100,7 +221,6 @@ const U = {
 
 export function syncUniforms() {
   U.uTintOn.value = tint.on ? 1 : 0;
-  PART_ON.value = tint.on && tint.parts ? 1 : 0;
   U.uTintMode.value = tint.mode === 'shift' ? 1 : 0;
   U.uTintHue.value = (((tint.hue % 360) + 360) % 360) / 360;
   U.uTintSat.value = tint.sat;
@@ -118,6 +238,13 @@ uniform float uTintShiftDark;   // lightness times this when the accent is near 
 uniform float uTintShiftLift;   // > 0: the shifted range is not turned but lifted, l -> l + (1 - l) * this
 uniform sampler2D uTintKeepTex;   // parts left alone on this robo and base (white)
 uniform float uTintKeepOn;
+uniform vec3 uTintTake;   // parts: x on, y..z a hue range (0..1) taken in full (PART_TAKE)
+uniform vec2 uTintTake2;  // and a second range (2, 2: none)
+uniform vec3 uTintPMain;   // parts: x on, y the part's main hue, z lightness times this near it (PART_SHIFT)
+uniform vec4 uTintPRange;  // parts: two hue ranges (xy, zw; from > to: round through 0) turned by colour - main
+uniform sampler2D uTintPKeepTex;   // parts: pieces left alone (white), soft
+uniform float uTintPKeepOn;
+bool crInRange(float x, vec2 r) { return r.x <= r.y ? x >= r.x && x <= r.y : x >= r.x || x <= r.y; }
 uniform float uTintOn, uTintMode, uTintHue, uTintSat, uTintLight, uTintGrey, uTintDark, uTintStr;
 // Exact sRGB curves (the texture's own values, as the sheets and the port see them). A plain 2.2 power lifted tiny
 // channels of near-black texels, so dark navy (2, 3, 40) read much greyer than (0, 0, 40) and the tint came out in
@@ -164,6 +291,9 @@ const TINT = `
       w = mix(w, 1.0, max(lay, gem)) * max(mk.r, trim);
     }
     if (uTintKeepOn > 0.5 && texture2D(uTintKeepTex, vMapUv).r > 0.5) w = 0.0;   // left alone on this base
+    bool inTake = uTintTake.y <= uTintTake.z ? h.x >= uTintTake.y && h.x <= uTintTake.z : h.x >= uTintTake.y || h.x <= uTintTake.z;   // from > to: round through 0
+    inTake = inTake || crInRange(h.x, uTintTake2);
+    if (uTintTake.x > 0.5 && h.y > 0.08 && h.z > 0.03 && inTake) { w = 1.0; lay = 1.0; }
     // darks kept, except in the game's colour layer (lay): it keeps its lightness anyway, and a texel-by-texel limit
     // left patches where a base paints it near black (Metal Ape's red rings are navy on Blue)
     w *= mix(smoothstep(uTintDark - 0.015, uTintDark + 0.015, h.z), 1.0, step(0.5, lay)) * uTintStr;
@@ -171,24 +301,31 @@ const TINT = `
                   clamp(h.y * uTintSat, 0.0, 1.0), clamp(h.z * uTintLight, 0.0, 1.0));
     bool inShift = uTintShift.x > 0.5 && uTintMode < 0.5 && trim < 0.5 && h.y > 0.2 && h.x >= uTintShift.y && h.x <= uTintShift.z;
     if (inShift && uTintShiftLift <= 0.0) t.x = fract(h.x + uTintHue - uTintShift.w);   // the second colour: turned by accent - main
+    if (uTintPMain.x > 0.5 && h.y > 0.2 && (crInRange(h.x, uTintPRange.xy) || crInRange(h.x, uTintPRange.zw)))
+      t.x = fract(h.x + uTintHue - uTintPMain.y);             // a part's second colour: turned by part colour - main
+    if (uTintPMain.x > 0.5 && abs(fract(uTintHue - uTintPMain.y + 0.5) - 0.5) <= NEAR / 360.0)
+      t.z *= mix(1.0, uTintPMain.z, smoothstep(0.35, 0.45, h.y));   // the part colour is its own: darker (colours only)
     if (uTintShift.x > 0.5 && uTintMode < 0.5 && trim < 0.5 && abs(fract(uTintHue - uTintShift.w + 0.5) - 0.5) <= NEAR / 360.0)
       t.z *= mix(1.0, uTintShiftDark, smoothstep(0.35, 0.45, h.y));   // the accent is the base's own colour: darker
                                                                       // (colours only: silver as it is)
     if (trim > 0.5) t.x = trimHue;                           // trim lines: their fixed hue on every base
     if (inShift && uTintShiftLift > 0.0) t.z += (1.0 - t.z) * uTintShiftLift;   // or kept as the accent, lighter
     t.z = mix(t.z, t.z + (1.0 - t.z) * GEM_LIFT, gem);       // gems and lights: brighter
+    if (uTintPKeepOn > 0.5) w *= 1.0 - texture2D(uTintPKeepTex, vMapUv).r;   // a part's pieces left alone
     cs = mix(cs, crRgb(t), w);
     sampledDiffuseColor.rgb = crToLinear(cs);
   }
 `;
 
-// Called on every robo-body material once it has been cloned for the scene, and on every part material (part = true).
+// Called on every robo-body material once it has been cloned for the scene, and on every part material (part = its
+// slot: gun, bomb, pod or legs), each cloned too, so a part's colour never reaches the cache or the target dummy.
 export function installTint(m, part = false) {
   if (!m.map) return;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U, { uTintMask: MASK, uTintMaskOn: part ? NO_MASK : MASK_ON, uTintShift: part ? NO_SHIFT : SHIFT, uTintShiftDark: SHIFT_DARK, uTintShiftLift: SHIFT_LIFT,
-      uTintKeepTex: KEEP_TEX, uTintKeepOn: part ? NO_KEEP : KEEP_ON },
-      part ? { uTintOn: PART_ON } : {});
+      uTintKeepTex: KEEP_TEX, uTintKeepOn: part ? NO_KEEP : KEEP_ON, uTintTake: NO_TAKE, uTintTake2: NO_TAKE2, uTintPMain: NO_PMAIN, uTintPRange: NO_PRANGE,
+      uTintPKeepTex: KEEP_TEX, uTintPKeepOn: NO_PKEEP },
+      part ? { ...PART_FIXED, ...partU(part) } : {});
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\n' + PARS)
       .replace('#include <map_fragment>', THREE.ShaderChunk.map_fragment
@@ -221,10 +358,10 @@ export const SHIFTS = {
   20: { 0: [235, 290, 95, 0.7],                 // Breaker, Original base: the purple parts (main colour green); Lime darker
         3: [45, 70, 85, 1, 0.35] },             // Breaker, Green base: the yellow-green parts lighter (not turned)
   22: { 0: [10, 60, 235] },                     // Dour Head, Original base: the orange parts (main colour navy)
-  29: { 0: [200, 290, 308] },
+  29: { 0: [200, 290, 308] },                   // Athena, Original base: the purple parts (main colour the body's pale pink-lilac)
   30: { 0: [0, 360, 348], 1: [0, 360, 344], 2: [0, 360, 216] },   // Rahu I, Original/Red/Blue: every hue turned from the body (the multicoloured cables)
   31: { 0: [0, 360, 349], 1: [0, 360, 347], 2: [0, 360, 221], 4: [0, 360, 43] },   // Rahu II, all but Green: the same
-  32: { 0: [0, 360, 349], 1: [0, 360, 347], 2: [0, 360, 220], 4: [0, 360, 43] },   // Rahu III: the same as Rahu II                   // Athena, Original base: the purple parts (main colour the body's pale pink-lilac)
+  32: { 0: [0, 360, 349], 1: [0, 360, 347], 2: [0, 360, 220], 4: [0, 360, 43] },   // Rahu III: the same as Rahu II
 };
 
 export const FACE_PAD = 4;   // face boxes grow by this many texels each way (Ray Warrior's chin edge was outside)

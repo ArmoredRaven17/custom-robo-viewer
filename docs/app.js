@@ -10,7 +10,7 @@ import { BombAttack, PodAttack } from './throw.js?v=17';
 import { ParticleSystem } from './particles.js?v=2';
 import { Mover } from './move.js?v=5';
 import { effectInstance } from './attack.js?v=17';
-import * as Tint from './tint.js?v=73';
+import * as Tint from './tint.js?v=97';
 
 const SLOTS = ['gun', 'bomb', 'pod', 'legs'];
 // Player colour themes (the game gives each player one of four colours); icons from App Textures/Theme Icons.tif
@@ -727,8 +727,10 @@ async function setPart(slot, id) {
   if (!p) return;
   const obj = await loadGlb(p.glb);
   if (state[slot] !== id) return;
+  if (partObj[slot]) return;             // changed away and back while loading: the other call already put this part on
   placeRoots(obj, p);
-  eachMaterial(obj, m => Tint.installTint(m, true));
+  Tint.setPartId(slot, id);
+  eachMaterial(obj, (m, mesh) => { mesh.material = m.clone(); Tint.installTint(mesh.material, slot); });
   obj.name = slot;
   partObj[slot] = obj;
   const clip = obj.userData.clips && obj.userData.clips[0];
@@ -993,11 +995,17 @@ function label(x) { const m = MARKS[x.tag]; return x.name + (m ? ' ' + m.mark : 
 function tip(x, plain = '') { const m = MARKS[x.tag]; return m ? (plain ? plain + ' (' + m.tip + ')' : m.tip) : plain; }
 
 // Every part is listed: the game's "illegal" flag only bars parts from restricted play, so the viewer shows them all
-// (still marked).
+// (still marked). They are listed in the game's customize-screen order (stats.json "menu_pos", from the DOL's part
+// menu lists, notes\stats.md), else in pack order.
+function partsInMenuOrder(s) {
+  const st = stats && stats.parts && stats.parts[s];
+  const pos = p => (st && st[p.id] && st[p.id].menu_pos != null ? st[p.id].menu_pos : 1e4 + p.id);
+  return [...index.parts[s]].sort((a, b) => pos(a) - pos(b));
+}
 function fillParts() {
   for (const s of SLOTS) {
     const sel = $('sel-' + s);
-    sel.innerHTML = '<option value="-1">— none —</option>' + index.parts[s]
+    sel.innerHTML = '<option value="-1">— none —</option>' + partsInMenuOrder(s)
       .map(p => `<option value="${p.id}"${tip(p) ? ` title="${tip(p)}"` : ''}>${label(p)}</option>`).join('');
     sel.value = String(state[s]);
   }
@@ -1137,7 +1145,9 @@ setTheme(themeIndex());
 
 function writeHash() {
   const t = Tint.toHash();
-  const h = `r=${state.robo}&c=${state.colour}&` + SLOTS.map(s => `${s}=${state[s]}`).join('&') + (t ? '&t=' + t : '');
+  const pc = portColours() ? Tint.partsToHash() : '';
+  const h = `r=${state.robo}&c=${state.colour}&` + SLOTS.map(s => `${s}=${state[s]}`).join('&') + (t ? '&t=' + t : '') +
+    (pc ? '&pc=' + pc : '');
   history.replaceState(null, '', '#' + h);
   loadouts.bank();                       // the load out on screen keeps every change
 }
@@ -1249,6 +1259,42 @@ async function apply(next) {
   }
 }
 
+// ---- the wheel over a closed drop-down steps through its items (as the MHGU viewers' shell.js) ------------------------
+// One item per mouse notch; a trackpad's small events add up to a step every STEP_PX. Headings and disabled items are
+// skipped and both ends stop. The list shows each step at once, but its change fires when the wheel rests (STEP_HOLD), so
+// a flick through ten parts loads only the last. An open list is left alone: there the wheel scrolls the list itself.
+function wheelSteps() {
+  const STEP_HOLD = 140, STEP_PX = 50, NOTCH = 50, STEP_REST = 400, LINE = 16, PAGE = 400;
+  const canOpen = CSS.supports('selector(:open)');
+  let timer = null, stepping = null, acc = 0, accSel = null, accAt = 0;
+  const fire = () => {
+    clearTimeout(timer);
+    const sel = stepping; stepping = null;
+    if (sel) sel.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  addEventListener('wheel', e => {
+    const sel = e.target.closest && e.target.closest('select');
+    if (!sel || sel.disabled || e.ctrlKey || (canOpen && sel.matches(':open'))) return;
+    e.preventDefault();                  // the panel stays put, whether or not this moves the list
+    const now = performance.now();
+    if (accSel !== sel || now - accAt > STEP_REST) acc = 0;
+    accSel = sel; accAt = now;
+    const d = e.deltaY * (e.deltaMode === 1 ? LINE : e.deltaMode === 2 ? PAGE : 1);
+    let steps;
+    if (e.deltaMode !== 0 || Math.abs(d) >= NOTCH) { steps = Math.sign(d); acc = 0; }
+    else { acc += d; steps = Math.trunc(acc / STEP_PX); acc -= steps * STEP_PX; }
+    const opts = [...sel.options].filter(o => !o.disabled && !o.hidden);
+    const at = opts.indexOf(sel.selectedOptions[0]);
+    const to = opts[Math.max(0, Math.min(opts.length - 1, at + steps))];
+    if (!steps || !to || to.selected) return;
+    if (stepping && stepping !== sel) fire();   // moved to another drop-down mid-flick
+    to.selected = true;
+    stepping = sel;
+    clearTimeout(timer);
+    timer = setTimeout(fire, STEP_HOLD);
+  }, { passive: false, capture: true });
+}
+
 // ---- port colours (tint.js): the GC port's Base (the game's five colours) + Accent, on the robo's textures ------------
 const PORT_KEY = 'cr-port-colours';
 function portColours() { return $('optPortCol').checked; }
@@ -1256,28 +1302,44 @@ function wireTint() {
   const T = Tint.tint;
   let stored = false;
   try { stored = localStorage.getItem(PORT_KEY) === '1'; } catch (e) { /* private mode */ }
-  $('optPortCol').checked = stored || T.on;
-  $('tintSwatches').innerHTML = '<button class="swatch tint-off" data-k="-1" title="No accent: the Base colour only"></button>' +
-    Tint.PRESETS.map((p, k) => `<button class="swatch" data-k="${k}" title="${p.name}" ` +
-      `style="background:hsl(${p.hue},70%,48%)"></button>`).join('');
+  $('optPortCol').checked = stored || T.on || Object.values(Tint.partColour).some(k => k);
+  // the colour lists: drop-downs with a dot of each colour (the Base keeps its five circles)
+  const dot = hue => `hsl(${hue},70%,48%)`;
+  const option = (k, name, hue) => `<option value="${k}"${hue == null ? '' : ` style="--dot:${dot(hue)}"`}>${name}</option>`;
+  const pick = (sel, k, hue) => {        // shows the colour picked, its dot on the closed list too
+    sel.value = String(k);
+    if (hue == null) sel.style.removeProperty('--dot'); else sel.style.setProperty('--dot', dot(hue));
+  };
+  $('accentSel').innerHTML = option(-1, 'None') + Tint.PRESETS.map((p, k) => option(k, p.name, p.hue)).join('');
+  // Part Coloring: one colour per part. The values are the port's list indexes (Original = the part as the game has it,
+  // the game's Red, Blue, Green and Yellow, then the Accents the game does not have); shown in the Accents' order,
+  // round the hue wheel from red (Raven, 2026-12-21)
+  const partOrder = Tint.PRESETS.map(p => Tint.PART_LIST.findIndex((q, k) => k && q.hue === p.hue));
+  for (const s of SLOTS) {
+    $('pcol-' + s).innerHTML = option(0, 'Original') + partOrder.map(k => option(k, Tint.PART_LIST[k].name, Tint.PART_LIST[k].hue)).join('');
+    $('pcol-' + s).onchange = e => { Tint.partColour[s] = +e.target.value; changed(); };
+  }
   const show = () => {
     const on = portColours();
     if (!on) T.on = false;
     $('baseLabel').hidden = !on;
     $('tintLab').hidden = !on;
     Tint.syncUniforms();
-    $('tintSwatches').querySelectorAll('.swatch').forEach(b => {
-      const k = +b.dataset.k;
-      b.classList.toggle('on', k < 0 ? !T.on : T.on && Tint.PRESETS[k].hue === Math.round(T.hue));
-    });
+    Tint.syncParts(on);
+    for (const s of SLOTS) {
+      $('pcol-' + s).hidden = !on;
+      const k = Tint.partColour[s];
+      pick($('pcol-' + s), k, k ? Tint.partHue(k) : null);
+    }
+    pick($('accentSel'), T.on ? Tint.PRESETS.findIndex(p => p.hue === Math.round(T.hue)) : -1, T.on ? T.hue : null);
   };
   const changed = () => { show(); if (roboObj) applyColour(); writeHash(); };
-  $('tintSwatches').querySelectorAll('.swatch').forEach(b => b.onclick = () => {
-    const k = +b.dataset.k;
+  $('accentSel').onchange = e => {
+    const k = +e.target.value;
     if (k < 0) T.on = false;
     else Object.assign(T, Tint.DEFAULTS, { on: true, hue: Tint.PRESETS[k].hue });
     changed();
-  });
+  };
   $('optPortCol').onchange = () => {
     try { localStorage.setItem(PORT_KEY, portColours() ? '1' : '0'); } catch (e) { /* private mode */ }
     changed();
@@ -1294,6 +1356,7 @@ function wire() {
     document.querySelectorAll('.sidebar .panel').forEach(q => { q.dataset.open = 'false'; });
     p.dataset.open = open ? 'true' : 'false';
   });
+  wheelSteps();
   $('familySel').onchange = e => {
     const fam = roboFamilies()[+e.target.value];
     if (fam && !fam.robos.some(r => r.id === state.robo)) apply({ ...state, robo: fam.robos[0].id, colour: 0 });
@@ -1442,6 +1505,9 @@ function wire() {
   addEventListener('hashchange', () => {
     const t = new URLSearchParams(location.hash.slice(1)).get('t');
     if (t) { Tint.fromHash(t); $('optPortCol').checked = true; } else Tint.tint.on = false;
+    const pc = new URLSearchParams(location.hash.slice(1)).get('pc');
+    Tint.partsFromHash(pc);
+    if (pc) $('optPortCol').checked = true;
     tintShow();
     apply(readHash());
   });
@@ -1517,6 +1583,7 @@ async function main() {
   matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', sizeStatSprites);
   wire();
   Tint.fromHash(new URLSearchParams(location.hash.slice(1)).get('t'));
+  Tint.partsFromHash(new URLSearchParams(location.hash.slice(1)).get('pc'));
   wireTint();
   const first = loadouts.init(readHash());
   await apply(first);

@@ -155,6 +155,25 @@ button,select,input,textarea{font-family:inherit}
 ::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--theme) 80%,#fff)}
 ::-webkit-scrollbar-button{background:var(--theme);height:12px}
 ::-webkit-scrollbar-corner{background:#000}
+
+/* Drop-down lists: a fixed-height list with a scrollbar, where the browser lets a page style the list
+   (appearance:base-select). Others keep their own list. */
+@supports (appearance:base-select){
+  .panel select,.panel select::picker(select){appearance:base-select}
+  .panel select{align-items:center;line-height:1.35;cursor:pointer}
+  .panel select::picker-icon{content:"\25BE";font-size:11px;align-self:center}
+  .panel select::picker(select){max-height:min(320px,60vh);overflow-y:auto;overscroll-behavior:contain;margin:2px 0;padding:0;
+    background:#1d1d1d;color:var(--text);border:1px solid #ffffff40;border-radius:6px;box-shadow:0 6px 18px #000a;
+    scrollbar-color:var(--theme) #000}   /* the ::-webkit-scrollbar rules do not reach the picker */
+  .panel select option{padding:4px 8px;min-height:0;font-size:13px;line-height:1.35}
+  .panel select option::checkmark{display:none}
+  .panel select option:hover,.panel select option:focus-visible{background:#3a3a3a;outline:none}
+  .panel select option:checked{background:var(--theme)}
+  .panel .col-sel option::before{content:"";flex:none;width:11px;height:11px;border-radius:50%;border:1px solid #ffffff90;background:var(--dot,transparent)}
+  .panel .col-sel option{display:flex;align-items:center;gap:8px}
+  .panel select optgroup{color:var(--hint);font-size:12px}
+  .panel select optgroup option{color:var(--text)}
+}
 /* the attack / move readout keeps one size whichever weapon or move wrote it (the longest messages wrap to 4 lines) */
 #fireLabel{min-height:calc(4 * 1.35em)}
 
@@ -178,7 +197,11 @@ button,select,input,textarea{font-family:inherit}
 body.loading .sidebar{opacity:.5;pointer-events:none}
 .tint-lab{display:flex;flex-direction:column;gap:6px;margin-top:4px;padding-top:6px;border-top:1px solid var(--line)}
 .tint-lab[hidden],.panel .sub[hidden]{display:none}
-.tint-off{background:repeating-linear-gradient(45deg,#555 0 4px,#333 4px 8px)}
+/* colour lists: a dot of the colour picked on the closed list, and one by each name (an empty ring: no colour) */
+.panel .col-sel{padding-left:28px;background:radial-gradient(circle at 15px 50%,var(--dot,#1d1d1d) 5.5px,#ffffff90 6px 6.5px,transparent 7px) #1d1d1d}
+.col-sel option{--dot:initial}   /* Original / None: no colour, not the picked one inherited from the list */
+.part-col[hidden]{display:none}
+.panel .part-col{--in:calc(56px*var(--stat-k,1.33) + 8px);width:calc(100% - var(--in));margin:-5px 0 2px var(--in);padding-top:2px;padding-bottom:2px;font-size:12px}   /* under its part's list */
 /* checkboxes as rectangular toggles: a track with a block that slides to the right when on (as the V2 viewer) */
 .check input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:34px;height:16px;margin:0;border:1px solid var(--line);border-radius:2px;background:#1d1d1d;position:relative;cursor:pointer;transition:background .12s,border-color .12s}
 .check input[type=checkbox]::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:10px;border-radius:1px;background:var(--hint);transition:left .12s,background .12s}

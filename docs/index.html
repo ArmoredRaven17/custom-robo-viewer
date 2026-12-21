@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Custom Robo Viewer</title>
 <link rel="icon" type="image/png" href="data/ui/app_icon.png">
-<link rel="stylesheet" href="style.css?v=53">
+<link rel="stylesheet" href="style.css?v=60">
 </head>
 <body class="booting">
 <div id="app">
@@ -43,8 +43,8 @@
           <div class="sub" id="baseLabel" hidden>Base</div>
           <div class="row swatches" id="swatches" title="Colour"></div>
           <div class="tint-lab" id="tintLab" hidden>
-            <div class="sub">Accents</div>
-            <div class="row swatches" id="tintSwatches"></div>
+            <div class="sub">Accent</div>
+            <select class="col-sel" id="accentSel" aria-label="Accent" title="A second colour over the Base"></select>
           </div>
           <div class="hint" id="roboDesc"></div>
         </div>
@@ -54,9 +54,13 @@
         <button class="panel-head">Parts <span class="chev">&#9662;</span></button>
         <div class="panel-body">
           <label class="slot"><span><img class="slot-label" src="data/ui/custom_71.png" alt="Gun"></span><select id="sel-gun"></select></label>
+          <select class="col-sel part-col" id="pcol-gun" aria-label="Gun colour" title="Gun colour" hidden></select>
           <label class="slot"><span><img class="slot-label" src="data/ui/custom_70.png" alt="Bomb"></span><select id="sel-bomb"></select></label>
+          <select class="col-sel part-col" id="pcol-bomb" aria-label="Bomb colour" title="Bomb colour" hidden></select>
           <label class="slot"><span><img class="slot-label" src="data/ui/custom_73.png" alt="Pod"></span><select id="sel-pod"></select></label>
+          <select class="col-sel part-col" id="pcol-pod" aria-label="Pod colour" title="Pod colour" hidden></select>
           <label class="slot"><span><img class="slot-label" src="data/ui/custom_72.png" alt="Legs"></span><select id="sel-legs"></select></label>
+          <select class="col-sel part-col" id="pcol-legs" aria-label="Legs colour" title="Legs colour" hidden></select>
           <div class="row"><button id="randBtn" class="btn tiny" title="Pick a random loadout">Random</button>
             <button id="clearBtn" class="btn tiny" title="Unequip every part">Unequip all</button></div>
           <div class="stat-cycle">
@@ -200,6 +204,6 @@
   "three/addons/":"./vendor/three/examples/jsm/"
 }}
 </script>
-<script type="module" src="app.js?v=170"></script>
+<script type="module" src="app.js?v=198"></script>
 </body>
 </html>
