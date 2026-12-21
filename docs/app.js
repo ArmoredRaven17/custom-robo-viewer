@@ -10,6 +10,7 @@ import { BombAttack, PodAttack } from './throw.js?v=17';
 import { ParticleSystem } from './particles.js?v=2';
 import { Mover } from './move.js?v=5';
 import { effectInstance } from './attack.js?v=17';
+import * as Tint from './tint.js?v=72';
 
 const SLOTS = ['gun', 'bomb', 'pod', 'legs'];
 // Player colour themes (the game gives each player one of four colours); icons from App Textures/Theme Icons.tif
@@ -131,13 +132,16 @@ async function setRobo(i) {
   const obj = await loadGlb(r.glb);
   if (state.robo !== i) return;
   // materials are cloned per load so colour swaps never touch the cache
-  eachMaterial(obj, (m, mesh) => { mesh.material = m.clone(); });
+  eachMaterial(obj, (m, mesh) => { mesh.material = m.clone(); Tint.installTint(mesh.material); });
   if (roboObj) rig.remove(roboObj);
   if (roboAnim.mixer) roboAnim.mixer.stopAllAction();
   roboObj = obj;
   rig.add(obj);
   setupRoboMotions(obj);
   applyColour();
+  const name = Object.keys(r.variants[0].tex)[0];
+  if (name && r.variants.length > 1 && r.variants.every(v => v.tex[name]))
+    Tint.buildMask(r.variants.map(v => 'data/tex/' + v.tex[name]), () => state.robo === i, i);
   applyView();
   for (const s of SLOTS) await setPart(s, state[s]);
   frame();
@@ -146,7 +150,9 @@ async function setRobo(i) {
 
 function applyColour() {
   const r = index.robos[state.robo];
-  const v = r.variants[state.colour] || r.variants[0];
+  const k = shownColour();
+  const v = r.variants[k] || r.variants[0];
+  Tint.setShift(state.robo, k);
   eachMaterial(roboObj, m => {
     if (m.map && v.tex[m.map.name]) {
       const t = tex(v.tex[m.map.name]);
@@ -155,8 +161,11 @@ function applyColour() {
       m.needsUpdate = true;
     }
   });
-  document.querySelectorAll('.swatch').forEach((b, k) => b.classList.toggle('on', k === state.colour));
+  $('swatches').querySelectorAll('.swatch').forEach((b, j) => b.classList.toggle('on', j === k));
 }
+// The game colour the body shows: the one picked (the Base); an extra colour (the Accent) goes on top of it, as in the
+// GC port. (tint.js BASES, a fixed base per robo, is no longer used: the player picks the base.)
+function shownColour() { return state.colour; }
 
 // ---- parts ---------------------------------------------------------------------------------------
 // Each part root sits at its mount: robo bone x T(t) x S(0.1) x diag(s), read from the game (index.json "mounts",
@@ -719,6 +728,7 @@ async function setPart(slot, id) {
   const obj = await loadGlb(p.glb);
   if (state[slot] !== id) return;
   placeRoots(obj, p);
+  eachMaterial(obj, m => Tint.installTint(m, true));
   obj.name = slot;
   partObj[slot] = obj;
   const clip = obj.userData.clips && obj.userData.clips[0];
@@ -1000,7 +1010,11 @@ function fillRobo() {
     const c = ROBO_COLOURS[k] || { name: `Colour ${k + 1}`, css: v.swatch || '#888' };
     return `<button class="swatch" style="background:${c.css}" title="${c.name}" data-k="${k}"></button>`;
   }).join('');
-  $('swatches').querySelectorAll('.swatch').forEach(b => b.onclick = () => { state.colour = +b.dataset.k; applyColour(); writeHash(); });
+  $('swatches').querySelectorAll('.swatch').forEach(b => b.onclick = () => {
+    state.colour = +b.dataset.k;
+    applyColour(); tintShow(); writeHash();
+  });
+  tintShow();
   $('roboDesc').textContent = r.desc || '';
   const rs = stats && stats.robos[r.id];
   renderChart($('roboStats'), 'body', rs ? rs.stats : null);
@@ -1122,7 +1136,8 @@ function setTheme(k) {
 setTheme(themeIndex());
 
 function writeHash() {
-  const h = `r=${state.robo}&c=${state.colour}&` + SLOTS.map(s => `${s}=${state[s]}`).join('&');
+  const t = Tint.toHash();
+  const h = `r=${state.robo}&c=${state.colour}&` + SLOTS.map(s => `${s}=${state[s]}`).join('&') + (t ? '&t=' + t : '');
   history.replaceState(null, '', '#' + h);
   loadouts.bank();                       // the load out on screen keeps every change
 }
@@ -1233,6 +1248,44 @@ async function apply(next) {
     for (const s of SLOTS) await setPart(s, state[s]);
   }
 }
+
+// ---- port colours (tint.js): the GC port's Base (the game's five colours) + Accent, on the robo's textures ------------
+const PORT_KEY = 'cr-port-colours';
+function portColours() { return $('optPortCol').checked; }
+function wireTint() {
+  const T = Tint.tint;
+  let stored = false;
+  try { stored = localStorage.getItem(PORT_KEY) === '1'; } catch (e) { /* private mode */ }
+  $('optPortCol').checked = stored || T.on;
+  $('tintSwatches').innerHTML = '<button class="swatch tint-off" data-k="-1" title="No accent: the Base colour only"></button>' +
+    Tint.PRESETS.map((p, k) => `<button class="swatch" data-k="${k}" title="${p.name}" ` +
+      `style="background:hsl(${p.hue},70%,48%)"></button>`).join('');
+  const show = () => {
+    const on = portColours();
+    if (!on) T.on = false;
+    $('baseLabel').hidden = !on;
+    $('tintLab').hidden = !on;
+    Tint.syncUniforms();
+    $('tintSwatches').querySelectorAll('.swatch').forEach(b => {
+      const k = +b.dataset.k;
+      b.classList.toggle('on', k < 0 ? !T.on : T.on && Tint.PRESETS[k].hue === Math.round(T.hue));
+    });
+  };
+  const changed = () => { show(); if (roboObj) applyColour(); writeHash(); };
+  $('tintSwatches').querySelectorAll('.swatch').forEach(b => b.onclick = () => {
+    const k = +b.dataset.k;
+    if (k < 0) T.on = false;
+    else Object.assign(T, Tint.DEFAULTS, { on: true, hue: Tint.PRESETS[k].hue });
+    changed();
+  });
+  $('optPortCol').onchange = () => {
+    try { localStorage.setItem(PORT_KEY, portColours() ? '1' : '0'); } catch (e) { /* private mode */ }
+    changed();
+  };
+  tintShow = show;
+  show();
+}
+let tintShow = () => {};
 
 function wire() {
   // one panel open at a time: opening one closes the others
@@ -1386,7 +1439,12 @@ function wire() {
   // the camera and pose are kept when leaving the page
   addEventListener('pagehide', () => loadouts.bank());
   document.addEventListener('visibilitychange', () => { if (document.hidden) loadouts.bank(); });
-  addEventListener('hashchange', () => apply(readHash()));
+  addEventListener('hashchange', () => {
+    const t = new URLSearchParams(location.hash.slice(1)).get('t');
+    if (t) { Tint.fromHash(t); $('optPortCol').checked = true; } else Tint.tint.on = false;
+    tintShow();
+    apply(readHash());
+  });
 }
 
 // ---- target dummy: Oil Can with the Can parts, posed in its idle stance and drawn in the target's wireframe ----------
@@ -1458,6 +1516,8 @@ async function main() {
   sizeStatSprites();
   matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', sizeStatSprites);
   wire();
+  Tint.fromHash(new URLSearchParams(location.hash.slice(1)).get('t'));
+  wireTint();
   const first = loadouts.init(readHash());
   await apply(first);
   loadouts.ready = true;

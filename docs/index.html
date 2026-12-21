@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Custom Robo Viewer</title>
 <link rel="icon" type="image/png" href="data/ui/app_icon.png">
-<link rel="stylesheet" href="style.css?v=50">
+<link rel="stylesheet" href="style.css?v=53">
 </head>
 <body class="booting">
 <div id="app">
@@ -40,7 +40,12 @@
           <label class="slot"><span><img class="slot-label" src="data/ui/custom_74.png" alt="Body"></span><select id="familySel" title="Body family"></select></label>
           <div class="robo-opts" id="roboOpts"></div>
           <div class="statchart" id="roboStats"></div>
+          <div class="sub" id="baseLabel" hidden>Base</div>
           <div class="row swatches" id="swatches" title="Colour"></div>
+          <div class="tint-lab" id="tintLab" hidden>
+            <div class="sub">Accents</div>
+            <div class="row swatches" id="tintSwatches"></div>
+          </div>
           <div class="hint" id="roboDesc"></div>
         </div>
       </section>
@@ -147,6 +152,7 @@
           <label class="check"><input type="checkbox" id="optWire"> Wireframe</label>
           <label class="check"><input type="checkbox" id="optTarget"> Target</label>
           <label class="check" title="Show the equipped pod's flight model hovering beside the robo"><input type="checkbox" id="optPod"> Show Pod</label>
+          <label class="check" title="Show the extras the GC port adds to the game, which Battle Revolution does not have: robo colours as a Base (the game's five colours) plus an Accent"><input type="checkbox" id="optPortCol"> Port features</label>
           <label class="range-row" title="Distance from the robo to the target">Distance <input type="range" id="targetDist" min="3" max="30" step="1" value="10"> <span id="targetDistVal">10</span></label>
           <div class="row"><button id="frontBtn" class="btn tiny">Front</button><button id="sideBtn" class="btn tiny">Side</button>
             <button id="backBtn" class="btn tiny">Back</button>
@@ -194,6 +200,6 @@
   "three/addons/":"./vendor/three/examples/jsm/"
 }}
 </script>
-<script type="module" src="app.js?v=94"></script>
+<script type="module" src="app.js?v=169"></script>
 </body>
 </html>
