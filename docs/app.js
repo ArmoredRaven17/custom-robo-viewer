@@ -10,7 +10,7 @@ import { BombAttack, PodAttack } from './throw.js?v=17';
 import { ParticleSystem } from './particles.js?v=2';
 import { Mover } from './move.js?v=5';
 import { effectInstance } from './attack.js?v=17';
-import * as Tint from './tint.js?v=72';
+import * as Tint from './tint.js?v=73';
 
 const SLOTS = ['gun', 'bomb', 'pod', 'legs'];
 // Player colour themes (the game gives each player one of four colours); icons from App Textures/Theme Icons.tif

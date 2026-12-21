@@ -215,6 +215,7 @@ export const GEMS = {
 export const SHIFTS = {
   3: { 0: [290, 355, 200] },                    // Milky Way, Original base: the pink parts (main colour blue)
   5: { 0: [325, 358, 50] },                     // Sol, Original base: the red lens (main colour gold)
+  14: { 0: [361, 361, 211, 0.7], 2: [361, 361, 220, 0.7] },   // Halberd, Original and Blue: the Blue accent darker (361: no hues turned)
   15: { 0: [180, 260, 38] },                    // Criminal, Original base: the blue parts (main colour orange)
   17: { 0: [0, 360, 225, 0.7] },                // Juggler, Original base: every hue turned (main colour blue); Blue darker
   20: { 0: [235, 290, 95, 0.7],                 // Breaker, Original base: the purple parts (main colour green); Lime darker
