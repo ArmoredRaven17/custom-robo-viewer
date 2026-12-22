@@ -1186,10 +1186,19 @@ function writeHash() {
 }
 
 // ---- Load Outs: saved robos (as the MHGU viewers' Hunter Slots) -----------------------------------------------------
-// A load out is { name, state: {robo, colour, gun, bomb, pod, legs}, pose, camera }. The one on screen is banked on
+// A load out is { name, state: {robo, colour, gun, bomb, pod, legs}, tint, parts, pose, camera }; tint and parts are its
+// Accent and part colours, as in the address ('' = the game's own). The one on screen is banked on
 // every change (and before a switch or leaving the page), so nothing needs saving by hand; clicking another switches to
 // it, pose and camera included. Kept in localStorage.
 const LO_KEY = 'cr-loadouts';
+/** The Accent and part colours on screen. Nothing with Port Colors off, so a load out keeps the ones it has. */
+const colourChoice = () => (portColours() ? { tint: Tint.toHash(), parts: Tint.partsToHash() } : {});
+/** Show an Accent and part colours ('' or missing: the game's own). */
+function setColourChoice(tint, parts) {
+  Tint.tint.on = false;
+  Tint.fromHash(tint);
+  Tint.partsFromHash(parts);
+}
 const loadouts = {
   list: [], index: 0, busy: false, renaming: false, ready: false,
   read() {
@@ -1208,7 +1217,7 @@ const loadouts = {
   // a world-space save taken mid-move came back on reload (robo at home again) somewhere off to the side or up high.
   snapshot() {
     const r = home.last;                 // where the camera's follow last put the robo (stepRobo)
-    return { state: { ...state }, pose: roboAnim.selected || 'idle',
+    return { state: { ...state }, ...colourChoice(), pose: roboAnim.selected || 'idle',
              camera: { rel: true, pos: camera.position.clone().sub(r).toArray(), target: controls.target.clone().sub(r).toArray() } };
   },
   /** Put back a saved camera around where the robo is now. Older saves (world space, maybe mid-move) are not trusted:
@@ -1247,6 +1256,8 @@ const loadouts = {
       this.index = k;
       this.paint();
       attack.clear(); bombs.clear(); pods.clear(); returnHome();
+      setColourChoice(x.tint, x.parts);
+      tintShow();
       await apply({ ...DEFAULT, ...x.state });
       if (x.pose && roboAnim.actions[x.pose]) { playMotion(x.pose, 0); $('motionSel').value = x.pose; updateDownLift(); }
       this.restoreCamera(x.camera);
@@ -1256,15 +1267,20 @@ const loadouts = {
   /** Start-up: the saved load outs, or one from the page. A link carrying a different robo becomes a new load out. */
   init(fromHash) {
     this.read();
-    const same = a => a && ['robo', 'colour', ...SLOTS].every(k => a[k] === fromHash[k]);
+    const q = new URLSearchParams(location.hash.slice(1)), t = q.get('t') || '', pc = q.get('pc') || '';
+    // colours count too: a link with its own does not write over a load out's (one saved before colours were kept takes them)
+    const same = x => x && ['robo', 'colour', ...SLOTS].every(k => x.state[k] === fromHash[k]) &&
+      (!(t || pc) || x.tint === undefined || ((x.tint || '') === t && (x.parts || '') === pc));
     const hasHash = location.hash.length > 1;
     if (!this.list.length) { this.list.push({ name: 'Load Out 1', state: { ...fromHash } }); this.index = 0; return fromHash; }
-    if (hasHash && !same(this.list[this.index].state)) {
+    if (hasHash && !same(this.list[this.index])) {
       this.list.push({ name: this.freeName(), state: { ...fromHash } });
       this.index = this.list.length - 1;
       return fromHash;
     }
-    return { ...DEFAULT, ...this.list[this.index].state };
+    const x = this.list[this.index];
+    if (!(t || pc)) { setColourChoice(x.tint, x.parts); tintShow(); }
+    return { ...DEFAULT, ...x.state };
   },
 };
 
@@ -1375,6 +1391,8 @@ function wireTint() {
   };
   $('optPortCol').onchange = () => {
     try { localStorage.setItem(PORT_KEY, portColours() ? '1' : '0'); } catch (e) { /* private mode */ }
+    const x = loadouts.list[loadouts.index];
+    if (portColours() && x) setColourChoice(x.tint, x.parts);   // back to the load out's own colours
     changed();
   };
   tintShow = () => { show(); compareShow(); };
@@ -1539,7 +1557,7 @@ function wire() {
   };
   $('saveBtn').onclick = () => {
     const names = Object.fromEntries(SLOTS.map(s => [s, index.parts[s].find(p => p.id === state[s])?.name || null]));
-    const doc = { app: 'custom-robo-viewer', version: 1, ...state, robo_name: index.robos[state.robo].name, part_names: names };
+    const doc = { app: 'custom-robo-viewer', version: 1, ...state, ...colourChoice(), robo_name: index.robos[state.robo].name, part_names: names };
     const a = document.createElement('a');
     a.download = 'loadout.json';
     a.href = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 1)], { type: 'application/json' }));
@@ -1553,6 +1571,9 @@ function wire() {
       const d = JSON.parse(await f.text());
       const next = { ...DEFAULT };
       for (const k of ['robo', 'colour', ...SLOTS]) if (Number.isInteger(d[k])) next[k] = d[k];
+      setColourChoice(typeof d.tint === 'string' ? d.tint : '', typeof d.parts === 'string' ? d.parts : '');
+      if (d.tint || d.parts) $('optPortCol').checked = true;   // as a link with colours does
+      tintShow();
       await apply(next);
     } catch (err) { status('Could not read that loadout: ' + err.message); }
     e.target.value = '';
@@ -1565,7 +1586,7 @@ function wire() {
   $('loCopy').onclick = () => {
     if (loadouts.busy) return;
     loadouts.bank();
-    loadouts.list.push({ name: loadouts.freeName(), ...loadouts.snapshot() });
+    loadouts.list.push({ ...loadouts.list[loadouts.index], name: loadouts.freeName(), ...loadouts.snapshot() });
     loadouts.index = loadouts.list.length - 1;
     loadouts.paint(); loadouts.write();
   };

@@ -8,6 +8,7 @@ Run scripts\\build_viewer.py first so docs/data/ is current.
 """
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,17 @@ AUTHOR = ["-c", "user.name=Raven", "-c", "user.email=47097820+ArmoredRaven17@use
 
 def git(*args, cwd):
     subprocess.run(["git", *args], cwd=cwd, check=True)
+
+
+def remove(folder):
+    """Delete a folder, git's read-only files too (Windows refuses those, so every deploy used to leave its copy behind)."""
+    def writable(func, path, _):
+        os.chmod(path, stat.S_IWRITE)
+        func(path)
+    try:
+        shutil.rmtree(folder, onexc=writable)
+    except OSError as e:
+        print("could not delete the temporary copy", folder, "-", e)
 
 
 def main():
@@ -38,7 +50,7 @@ def main():
         git(*AUTHOR, "commit", "-q", "-m", f"Deploy viewer from main {head}", cwd=site)
         git("push", "-f", remote, "gh-pages", cwd=site)
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove(tmp)
     print("deployed main", head, "to gh-pages")
 
 
