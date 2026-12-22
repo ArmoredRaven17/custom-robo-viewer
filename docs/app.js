@@ -10,7 +10,7 @@ import { BombAttack, PodAttack } from './throw.js?v=17';
 import { ParticleSystem } from './particles.js?v=2';
 import { Mover } from './move.js?v=5';
 import { effectInstance } from './attack.js?v=17';
-import * as Tint from './tint.js?v=119';
+import * as Tint from './tint.js?v=126';
 
 const SLOTS = ['gun', 'bomb', 'pod', 'legs'];
 // Player colour themes (the game gives each player one of four colours); icons from App Textures/Theme Icons.tif
@@ -1353,7 +1353,7 @@ function wireTint() {
   try { stored = localStorage.getItem(PORT_KEY) === '1'; } catch (e) { /* private mode */ }
   $('optPortCol').checked = stored || T.on || Object.values(Tint.partColour).some(k => k);
   // the colour lists: drop-downs with a dot of each colour (the Base keeps its five circles)
-  const dot = hue => `hsl(${hue},70%,48%)`;
+  const dot = hue => Tint.swatch(Math.round(hue));
   const option = (k, name, hue) => `<option value="${k}"${hue == null ? '' : ` style="--dot:${dot(hue)}"`}>${name}</option>`;
   const pick = (sel, k, hue) => {        // shows the colour picked, its dot on the closed list too
     sel.value = String(k);
@@ -1362,7 +1362,7 @@ function wireTint() {
   $('accentSel').innerHTML = option(-1, 'None') + Tint.PRESETS.map((p, k) => option(k, p.name, p.hue)).join('');
   // Part Coloring: one colour per part. The values are the port's list indexes (Original = the part as the game has it,
   // the game's Red, Blue, Green and Yellow, then the Accents the game does not have); shown in the Accents' order,
-  // round the hue wheel from red (Raven, 2026-12-21)
+  // round the hue wheel from red, White and Black last (Raven)
   const partOrder = Tint.PRESETS.map(p => Tint.PART_LIST.findIndex((q, k) => k && q.hue === p.hue));
   for (const s of SLOTS) {
     $('pcol-' + s).innerHTML = option(0, 'Original') + partOrder.map(k => option(k, Tint.PART_LIST[k].name, Tint.PART_LIST[k].hue)).join('');

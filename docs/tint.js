@@ -4,10 +4,24 @@
 // Texels with little colour (greys, whites) and very dark ones are left alone, as on the V2 side.
 import * as THREE from 'three';
 
-export const PRESETS = [   // the Accents, in chromatic order (round the hue wheel from red)
-  { name: 'Red', hue: 356 }, { name: 'Orange', hue: 28 }, { name: 'Yellow', hue: 50 }, { name: 'Lime', hue: 90 },
+export const PRESETS = [   // the Accents, in chromatic order (round the hue wheel from red; Brown is 25 degrees, Tan 36), White and Black last (Raven)
+  // White, Tan, Brown, Black: not a hue (Raven, 2026-12-22): a number over 360 in the hue's place, everywhere a colour is stored. tone: hue, saturation, k,
+  // top. They follow every rule of the hues on each base: what a hue would colour gets the tone's saturation and lightness
+  // (1 - (1 - l) ^ k) * top, by how much of a colour it is, so whites and greys stay; paint DARKER takes whole is taken whole;
+  // second colours (SHIFTS, PART_SHIFT: more than 35 to 50 degrees off the main hue) turn by accent - main under Tan and Brown and
+  // keep their own under White and Black, which have no hue to turn by; gems take the accent at their own lightness, bright silver under Black.
+  // Copies in the extract's accent_sheet.py (TONES) and the port's robocol.c.
+  { name: 'Red', hue: 356 }, { name: 'Brown', hue: 402, tone: [25, 0.46, 1.2, 0.42], css: '#7a4a28' }, { name: 'Orange', hue: 28 },
+  { name: 'Tan', hue: 401, tone: [36, 0.42, 1.9, 0.78], css: '#cfa96f' }, { name: 'Yellow', hue: 50 }, { name: 'Lime', hue: 90 },
   { name: 'Green', hue: 115 }, { name: 'Teal', hue: 165 }, { name: 'Cyan', hue: 185 }, { name: 'Blue', hue: 220 },
-  { name: 'Purple', hue: 280 }, { name: 'Pink', hue: 330 }];
+  { name: 'Purple', hue: 280 }, { name: 'Pink', hue: 330 },
+  { name: 'White', hue: 400, tone: [0, 0, 3, 0.96], css: '#f2f2f2' }, { name: 'Black', hue: 403, tone: [0, 0, 1.6, 0.36], css: '#2e2e2e' }];
+/** The colour of a preset's dot in the lists. */
+export function swatch(hue) { return (PRESETS.find(p => p.hue === hue) || {}).css || `hsl(${hue},70%,48%)`; }
+function setTone(v, hue) {
+  const t = (PRESETS.find(p => p.hue === hue) || {}).tone;
+  if (t) v.set(t[0] / 360, t[1], t[2], t[3]); else v.set(0, 0, 0, 0);
+}
 
 // The one game colour each robo's extra colours start from, so the colour menu stays one row of colours. Robo id ->
 // game colour (0 Original, 1 Red, 2 Blue, 3 Green, 4 Yellow), filled in robo by robo as Raven picks them. A robo not
@@ -58,8 +72,9 @@ export const tint = { ...DEFAULTS };
 // Raven 2026-12-21). One colour per slot.
 export const PART_GAME = [{ name: 'Original', hue: -1 }, { name: 'Red', hue: 356 }, { name: 'Blue', hue: 220 },
   { name: 'Green', hue: 115 }, { name: 'Yellow', hue: 50 }];
-export const PART_EXTRA = PRESETS.filter(p => !PART_GAME.some(g => g.hue === p.hue));
-export const PART_LIST = [...PART_GAME, ...PART_EXTRA];   // the port's part colour list, in its order
+// load outs and links store the place in PART_LIST, so it keeps its order whatever order PRESETS shows: White to Black (400 on) at the end
+export const PART_EXTRA = PRESETS.filter(p => !PART_GAME.some(g => g.hue === p.hue)).sort((a, b) => Math.max(a.hue, 360) - Math.max(b.hue, 360));
+export const PART_LIST = [...PART_GAME, ...PART_EXTRA];
 export const partColour = { gun: 0, bomb: 0, pod: 0, legs: 0 };
 export function partHue(k) { return (PART_LIST[k] || PART_GAME[0]).hue; }
 // Dusky colours that take the part colour in full (Raven, 2026-12-21): by slot and part id, a hue range (degrees) in the
@@ -180,7 +195,8 @@ const PART_U = {};
 const partU = slot => PART_U[slot] || (PART_U[slot] = { uTintOn: { value: 0 }, uTintHue: { value: 0 },
   uTintTake: { value: new THREE.Vector3(0, 0, 0) }, uTintTake2: { value: new THREE.Vector2(2, 2) }, uTintPMain: { value: new THREE.Vector3(0, 0, 1) },
   uTintPRange: { value: new THREE.Vector4(2, 2, 2, 2) }, uTintPKeepTex: { value: BLANK }, uTintPKeepOn: { value: 0 },
-  uTintInk: { value: new THREE.Vector4(2, 2, 2, 2) }, uTintInkMain: { value: -1 } });
+  uTintPaint: { value: BLANK }, uTintPaintOn: { value: 0 }, uTintPart: { value: 1 }, uTintSign: { value: 1 }, id: -1,
+  uTintInk: { value: new THREE.Vector4(2, 2, 2, 2) }, uTintInkMain: { value: -1 }, uTintTone: { value: new THREE.Vector4(0, 0, 0, 0) } });
 const NO_TAKE = { value: new THREE.Vector3(0, 0, 0) }, NO_TAKE2 = { value: new THREE.Vector2(2, 2) }, NO_PMAIN = { value: new THREE.Vector3(0, 0, 1) },
   NO_PRANGE = { value: new THREE.Vector4(2, 2, 2, 2) }, NO_PKEEP = { value: 0 };
 // Called when a part is put in a slot (id < 0: none).
@@ -195,6 +211,8 @@ export function setPartId(slot, id) {
   const k = (PART_INK[slot] || {})[id] || [1024, 1024, 1024, 1024];
   u.uTintInk.value.set(k[0] / 512, k[1] / 512, k[2] / 512, k[3] / 512);
   loadPartKeep(slot, id);
+  u.id = id;
+  if (u.uTintTone.value.z > 0) loadPaint(u, slot + '_' + String(id).padStart(2, '0'));
 }
 const PART_FIXED = { uTintMode: { value: 0 }, uTintSat: { value: 1 }, uTintLight: { value: 1 }, uTintGrey: { value: 0.25 },
   uTintDark: { value: 0.025 }, uTintStr: { value: 1 } };
@@ -203,6 +221,8 @@ export function syncParts(on) {
     const h = on ? partHue(partColour[s]) : -1, u = partU(s);
     u.uTintOn.value = h >= 0 ? 1 : 0;
     u.uTintHue.value = Math.max(h, 0) / 360;
+    setTone(u.uTintTone.value, h);
+    if (h > 360 && u.id >= 0) loadPaint(u, s + '_' + String(u.id).padStart(2, '0'));
   }
 }
 export function partsToHash() {
@@ -231,7 +251,8 @@ const PIECE_BOX = { value: new THREE.Vector4(2, 2, 2, 2) };   // PIECE as INK_BO
 let darkRow = {}, darkSplit = false;
 const SPLIT_ON = { value: 0 }, NO_SPLIT = { value: 0 };   // 1: z is for the light paint (SPLIT)
 function syncDark() {
-  const k = Object.keys(darkRow).find(h => Math.abs((((tint.hue - h) % 360) + 540) % 360 - 180) <= NEAR);
+  const k = tint.hue > 360 ? Object.keys(darkRow).find(h => +h === tint.hue)
+    : Object.keys(darkRow).find(h => h <= 360 && Math.abs((((tint.hue - h) % 360) + 540) % 360 - 180) <= NEAR);
   const [x, y, z = x, w = LIGHT_TOP] = k ? darkRow[k] : [1, 0];
   DARK.value.set(x, y, z, w);
   SPLIT_ON.value = darkSplit && k && darkRow[k].length > 2 ? 1 : 0;
@@ -264,6 +285,29 @@ function loadKeep(key) {
   KEEP_ON.value = 1;
 }
 
+// White, Tan, Brown, Black: how much of each texel is paint (red), a second colour (green) or painted lettering (blue),
+// decided per painted area by the extract's tools/paint_maps.py. Texel by texel, highlights on paint came out white in the
+// middle of black and the colour noise as speckle (Raven, 2026-12-22). Loaded when one of the four is picked.
+const paintCache = new Map();
+const PAINT = { uTintPaint: { value: BLANK }, uTintPaintOn: { value: 0 }, uTintPart: { value: 0 }, uTintSign: { value: 0 } };
+let paintKey = '';
+function loadPaint(u, key) {
+  let e = paintCache.get(key);
+  if (!e) {
+    e = { ready: false, users: new Map() };
+    paintCache.set(key, e);
+    e.t = keepLoader.load('data/paint/' + key + '.png?v=' + Date.now(), () => {
+      e.ready = true;
+      for (const v of e.users.keys()) if (v.uTintPaint.value === e.t) v.uTintPaintOn.value = 1;
+    });
+    e.t.flipY = false; e.t.colorSpace = THREE.NoColorSpace;   // filtered smoothly, with mipmaps, like the texture itself
+  }
+  e.users.set(u, true);
+  u.uTintPaint.value = e.t;
+  u.uTintPaintOn.value = e.ready ? 1 : 0;
+}
+function syncPaint() { if (U.uTintTone.value.z > 0 && paintKey) loadPaint(PAINT, paintKey); }
+
 // The body's second colour for this robo and base (SHIFTS), or none. Called when the robo or its game colour changes.
 export function setShift(robo, colour) {
   const s = (SHIFTS[robo] || {})[colour];
@@ -280,6 +324,9 @@ export function setShift(robo, colour) {
   if (pc) PIECE_BOX.value.set(...pc.map(v => v / 512)); else PIECE_BOX.value.set(2, 2, 2, 2);
   syncDark();
   loadKeep(robo + '_' + colour);
+  paintKey = 'r' + String(robo).padStart(2, '0') + '_c' + colour;
+  PAINT.uTintSign.value = colour === 0 ? 1 : 0;
+  syncPaint();
 }
 // The second model of View > Debug > Compare colors: the same robo and parts in their own colours. The materials share
 // one set of uniforms, so the second is drawn by swapping its colours in for that draw (app.js draw).
@@ -298,9 +345,13 @@ export function drawSecond(robo, colour, port, drawIt) {
 const U = {
   uTintOn: { value: 0 }, uTintMode: { value: 0 }, uTintHue: { value: 0 }, uTintSat: { value: 1 },
   uTintLight: { value: 1 }, uTintGrey: { value: 0.25 }, uTintDark: { value: 0.025 }, uTintStr: { value: 1 },
+  uTintTone: { value: new THREE.Vector4(0, 0, 0, 0) }, uTintGemTurn: { value: 0 },
 };
 
 export function syncUniforms() {
+  setTone(U.uTintTone.value, tint.mode === 'shift' ? -1 : Math.round(tint.hue));
+  U.uTintGemTurn.value = (GEM_TURN[Math.round(tint.hue)] || 0) / 360;
+  syncPaint();
   U.uTintOn.value = tint.on ? 1 : 0;
   U.uTintMode.value = tint.mode === 'shift' ? 1 : 0;
   U.uTintHue.value = (((tint.hue % 360) + 360) % 360) / 360;
@@ -333,6 +384,11 @@ uniform vec3 uTintPMain;   // parts: x on (2: the darker takes dull colours too)
 uniform vec4 uTintPRange;  // parts: two hue ranges (xy, zw; from > to: round through 0) turned by colour - main
 uniform sampler2D uTintPKeepTex;   // parts: pieces left alone (white), soft
 uniform float uTintPKeepOn;
+uniform sampler2D uTintPaint;   // the four accents that are no hue: paint, second colour, lettering (loadPaint)
+uniform float uTintPaintOn, uTintPart, uTintSign;   // sign: the lettering is on bare metal, so it takes the accent; else it stands out from it
+uniform float uTintGemTurn;   // gems' own hue (GEM_TURN, 0..1)
+uniform vec4 uTintTone;    // White, Tan, Brown, Black (PRESETS' tone): hue (0..1), saturation, k (0: a hue as usual), top
+float crCurve(float l) { return (1.0 - pow(1.0 - clamp(l, 0.0, 1.0), uTintTone.z)) * uTintTone.w; }
 bool crInRange(float x, vec2 r) { return r.x <= r.y ? x >= r.x && x <= r.y : x >= r.x || x <= r.y; }
 uniform float uTintOn, uTintMode, uTintHue, uTintSat, uTintLight, uTintGrey, uTintDark, uTintStr;
 // Exact sRGB curves (the texture's own values, as the sheets and the port see them). A plain 2.2 power lifted tiny
@@ -363,15 +419,16 @@ vec3 crRgb(vec3 hsl) {
 
 export const LIGHT_TOP = 0.85;   // DARKER's usual 4th value
 export const SPLIT_SAT = 0.5;    // the saturation a SPLIT robo's darkened light paint takes
-export const GEM_TURN = 25;   // gems: the accent's hue turned by this many degrees (Raven, 2026-12-22)
+// gems: the accent's hue turned by this many degrees (Raven, 2026-12-22), by accent: the same turn for all looked far bigger on Cyan, Teal, Orange, Tan and Brown (Raven); these look about equal (7 in OKLab, x 100), 25 at most
+export const GEM_TURN = { 28: 10, 50: 11, 90: 25, 115: 25, 165: 18, 185: 9, 220: 12, 280: 13, 330: 18, 356: 20, 401: 10, 402: 11 };
 // sampledDiffuseColor is linear here (sRGB textures are decoded when sampled); the HSL work is done in sRGB.
 const TINT = `
   #define NEAR ${NEAR.toFixed(1)}
-  #define GEM_TURN ${GEM_TURN.toFixed(1)}
   #define SPLIT_SAT ${SPLIT_SAT.toFixed(2)}
   if (uTintOn > 0.5) {
     vec3 cs = crToSrgb(sampledDiffuseColor.rgb);
     vec3 h = crHsl(cs);
+    bool tone = uTintTone.z > 0.0;
     float w = smoothstep(uTintGrey - 0.1, uTintGrey + 0.1, h.y);
     float gem = 0.0, lay = 0.0, trim = 0.0, trimHue = 0.0;
     if (uTintMaskOn > 0.5) {          // layer map: kept (0, 0, 0), accent (255, 255, 0), gem (255, 255, 255),
@@ -391,25 +448,26 @@ const TINT = `
     w *= mix(smoothstep(uTintDark - 0.015, uTintDark + 0.015, h.z), 1.0, step(0.5, lay)) * uTintStr;
     vec3 t = vec3(uTintMode > 0.5 ? fract(h.x + uTintHue) : uTintHue,
                   clamp(h.y * uTintSat, 0.0, 1.0), clamp(h.z * uTintLight, 0.0, 1.0));
-    if (uTintMode < 0.5) t.x = fract(t.x + gem * GEM_TURN / 360.0);   // gems and lights: a little off the accent
+    if (uTintMode < 0.5) t.x = fract(t.x + gem * uTintGemTurn);   // gems and lights: a little off the accent
     bool inShift = uTintShift.x > 0.5 && uTintMode < 0.5 && trim < 0.5 && h.y > 0.2 && h.x >= uTintShift.y && h.x <= uTintShift.z;
     if (inShift && uTintShiftLift <= 0.0) t.x = fract(h.x + uTintHue - uTintShift.w);   // the second colour: turned by accent - main
-    if (uTintPMain.x > 0.5 && h.y > 0.2 && (crInRange(h.x, uTintPRange.xy) || crInRange(h.x, uTintPRange.zw)))
+    bool inPShift = uTintPMain.x > 0.5 && h.y > 0.2 && (crInRange(h.x, uTintPRange.xy) || crInRange(h.x, uTintPRange.zw));
+    if (inPShift)
       t.x = fract(h.x + uTintHue - uTintPMain.y);             // a part's second colour: turned by part colour - main
     // how much a texel is a colour, for the darker accents below: by saturation, and near white by chroma too, where a
     // trace of colour counts as strong saturation and darkening would bring it out (Rahu III's white armour)
     float real = uTintPMain.x > 1.5 ? smoothstep(0.1, 0.2, h.y) : smoothstep(0.35, 0.45, h.y);
     if (h.z > 0.5) real *= smoothstep(0.08, 0.2, h.y * (1.0 - abs(2.0 * h.z - 1.0)));
-    if (uTintPMain.x > 0.5 && abs(fract(uTintHue - uTintPMain.y + 0.5) - 0.5) <= NEAR / 360.0)
+    if (!tone && uTintPMain.x > 0.5 && abs(fract(uTintHue - uTintPMain.y + 0.5) - 0.5) <= NEAR / 360.0)
       t.z *= mix(1.0, uTintPMain.z, real);   // the part colour is its own: darker (colours only)
-    if (uTintShift.x > 0.5 && uTintMode < 0.5 && trim < 0.5 && abs(fract(uTintHue - uTintShift.w + 0.5) - 0.5) <= NEAR / 360.0)
+    if (!tone && uTintShift.x > 0.5 && uTintMode < 0.5 && trim < 0.5 && abs(fract(uTintHue - uTintShift.w + 0.5) - 0.5) <= NEAR / 360.0)
       t.z *= mix(1.0, uTintShiftDark, real);   // the accent is the base's own colour: darker
                                                                       // (colours only: silver as it is)
     vec2 pu = fract(vMapUv);
     float by = pu.x >= uTintPiece.x && pu.y >= uTintPiece.y && pu.x < uTintPiece.z && pu.y < uTintPiece.w ? uTintDarker.z : uTintDarker.x;
     float dm = h.y * (1.0 - abs(2.0 * h.z - 1.0));
     if ((by != 1.0 || uTintSplit > 0.5) && uTintMode < 0.5 && trim < 0.5) {   // named in DARKER: too close to a base
-      if (dm < 0.002 && (uTintSplit < 0.5 || uTintDarker.z >= 1.0)) w = 0.0;   // pure greys stay, as in the port
+      if (!tone && dm < 0.002 && (uTintSplit < 0.5 || uTintDarker.z >= 1.0)) w = 0.0;   // pure greys stay, as in the port
       float rd = uTintDarker.y > 0.5 ? smoothstep(0.1, 0.2, h.y) : smoothstep(0.35, 0.45, h.y);
       if (h.z > 0.5) rd *= smoothstep(0.08, 0.2, dm);
       if (uTintDarker.y > 1.5) rd = 1.0;                                // pale paint evenly too (Chickenheart)
@@ -423,13 +481,38 @@ const TINT = `
       t.z *= 1.0 + (by - 1.0) * rd;
     }
     if (trim > 0.5) t.x = trimHue;                           // trim lines: their fixed hue on every base
-    if (inShift && uTintShiftLift > 0.0) t.z += (1.0 - t.z) * uTintShiftLift;   // or kept as the accent, lighter
+    if (inShift && uTintShiftLift > 0.0 && !tone) t.z += (1.0 - t.z) * uTintShiftLift;   // or kept as the accent, lighter
     t.z = min(t.z * mix(1.0, uTintGem, gem), 1.0);                        // gems and lights: their own lightness
     if (uTintPKeepOn > 0.5) w *= 1.0 - texture2D(uTintPKeepTex, vMapUv).r;   // a part's pieces left alone
-    vec3 was = cs;
-    cs = mix(cs, crRgb(t), w);
+    vec3 was = cs, paint = vec3(0.0);
+    vec3 to = crRgb(t);
+    if (tone && trim < 0.5) {   // White, Tan, Brown, Black
+      paint = texture2D(uTintPaint, vMapUv).rgb;
+      float p = paint.r;                                       // how much of a colour the texel is
+      if (uTintPart > 0.5) {                                   // a part: bare metal keeps its own tint too
+        w = p * uTintStr * (uTintPKeepOn > 0.5 ? 1.0 - texture2D(uTintPKeepTex, vMapUv).r : 1.0);
+        p = 1.0;
+      }
+      if (uTintPaintOn < 0.5) { w = 0.0; paint = vec3(0.0); }  // still loading
+      if (uTintDarker.y > 1.5) p = 1.0;
+      to = crRgb(vec3(uTintTone.x, uTintTone.y * p, mix(t.z, crCurve(t.z), p)));
+      if (paint.g > 0.0) {                                     // second colours
+        float d0 = h.x - (uTintPart > 0.5 ? uTintPMain.y : uTintShift.w);
+        to = mix(to, uTintTone.y > 0.0 ? crRgb(vec3(fract(uTintTone.x + d0 + 1.0), h.y, h.z)) : was, paint.g);
+      }
+      if (gem > 0.5) {
+        float g = min(h.z * uTintGem, 1.0);
+        if (uTintTone.y == 0.0 && uTintTone.w < 0.5) g = (1.0 - (1.0 - g) * (1.0 - g)) * 0.96;   // Black: bright silver
+        to = crRgb(vec3(fract(uTintTone.x + uTintGemTurn), uTintTone.y > 0.0 ? h.y : 0.0, g));
+      }
+    }
+    cs = mix(cs, to, w);
+    if (paint.b > 0.0) {   // DANGER, readable on White to Black
+      vec3 word = uTintSign > 0.5 ? crRgb(vec3(uTintTone.x, uTintTone.y, crCurve(uTintTone.z > 2.5 ? 0.8 : 0.3))) : vec3(uTintTone.w > 0.5 ? 0.08 : 0.85);
+      cs = mix(cs, word, paint.b);
+    }
     vec2 iu = fract(vMapUv);
-    if (iu.x >= uTintInk.x && iu.y >= uTintInk.y && iu.x < uTintInk.z && iu.y < uTintInk.w) {   // lettering stays readable
+    if (!tone && iu.x >= uTintInk.x && iu.y >= uTintInk.y && iu.x < uTintInk.z && iu.y < uTintInk.w) {   // lettering stays readable
       vec3 lw = vec3(0.2126, 0.7152, 0.0722);
       float ya = dot(was * was, lw), yb = dot(cs * cs, lw);
       if (uTintInkMain >= 0.0) {
@@ -449,7 +532,7 @@ export function installTint(m, part = false) {
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U, { uTintMask: MASK, uTintMaskOn: part ? NO_MASK : MASK_ON, uTintShift: part ? NO_SHIFT : SHIFT, uTintShiftDark: SHIFT_DARK, uTintDarker: part ? NO_DARK : DARK, uTintPiece: PIECE_BOX, uTintSplit: part ? NO_SPLIT : SPLIT_ON, uTintShiftLift: SHIFT_LIFT, uTintGem: GEM, uTintInk: INK_BOX, uTintInkMain: INK_MAIN,
       uTintKeepTex: KEEP_TEX, uTintKeepOn: part ? NO_KEEP : KEEP_ON, uTintTake: NO_TAKE, uTintTake2: NO_TAKE2, uTintPMain: NO_PMAIN, uTintPRange: NO_PRANGE,
-      uTintPKeepTex: KEEP_TEX, uTintPKeepOn: NO_PKEEP },
+      uTintPKeepTex: KEEP_TEX, uTintPKeepOn: NO_PKEEP, ...PAINT },
       part ? { ...PART_FIXED, ...partU(part) } : {});
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\n' + PARS)
@@ -468,9 +551,10 @@ export function installTint(m, part = false) {
 // Gems and lights, a layer of their own under the extra colour (Raven, 2026-12-20): a hue range (degrees) in the robo's Original
 // colour, by robo index; lightness times GEM_DARK, by base (Raven, 2026-12-22). The bases paint
 // them lighter or darker; these bring them to the same depth. Copies in the extract's accent_sheet.py and robo_tex.py.
-export const GEM_DARK = { 0: [0.98, 0.75, 0.94, 1.07, 0.89] };
+export const GEM_DARK = { 0: [0.98, 0.75, 0.94, 1.07, 0.89], 26: [1.32, 0.92, 1.09, 1.3, 0.98] };
 export const GEMS = {
   0: [80, 175],                                 // Ray 01: green gems and strips
+  26: [80, 175],                                // Ray Warrior: the same
 };
 
 // Painted lettering kept readable (Raven, 2026-12-21): by robo index, then by base: a box (x0, y0, x1, y1) in 512 x 512
