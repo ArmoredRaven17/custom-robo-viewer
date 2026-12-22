@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Custom Robo Viewer</title>
 <link rel="icon" type="image/png" href="data/ui/app_icon.png">
-<link rel="stylesheet" href="style.css?v=60">
+<link rel="stylesheet" href="style.css?v=62">
 </head>
 <body class="booting">
 <div id="app">
@@ -161,12 +161,45 @@
           <div class="row"><button id="frontBtn" class="btn tiny">Front</button><button id="sideBtn" class="btn tiny">Side</button>
             <button id="backBtn" class="btn tiny">Back</button>
             <button id="shotViewBtn" class="btn tiny" title="Frame the robo and the target from the side">Target Cam</button></div>
+          <div id="debugOpts" hidden>
+            <div class="sub">Debug</div>
+            <label class="check" title="A second copy of the robo beside the first, in its own colors"><input type="checkbox" id="optCompare"> Compare colors</label>
+          </div>
+        </div>
+      </section>
+      <section class="panel" id="secondPanel" data-open="true" hidden>
+        <button class="panel-head">Compare <span class="chev">&#9662;</span></button>
+        <div class="panel-body">
+          <div class="cmp-row cmp-head"><span>Left</span><span>Right</span></div>
+          <div class="cmp-row"><div class="sub">Base</div>
+            <div class="row swatches" id="swatches1" title="Left model's Base"></div>
+            <div class="row swatches" id="swatches2" title="Right model's Base"></div></div>
+          <div class="cmp-port" id="secondPort">
+            <div class="cmp-row"><div class="sub">Accent</div>
+              <select class="col-sel" id="accentSel1" aria-label="Left model: accent"></select>
+              <select class="col-sel" id="accentSel2" aria-label="Right model: accent"></select></div>
+            <div class="cmp-row"><div class="sub">Gun</div>
+              <select class="col-sel" id="pcol1-gun" aria-label="Left model: gun color"></select>
+              <select class="col-sel" id="pcol2-gun" aria-label="Right model: gun color"></select></div>
+            <div class="cmp-row"><div class="sub">Bomb</div>
+              <select class="col-sel" id="pcol1-bomb" aria-label="Left model: bomb color"></select>
+              <select class="col-sel" id="pcol2-bomb" aria-label="Right model: bomb color"></select></div>
+            <div class="cmp-row"><div class="sub">Pod</div>
+              <select class="col-sel" id="pcol1-pod" aria-label="Left model: pod color"></select>
+              <select class="col-sel" id="pcol2-pod" aria-label="Right model: pod color"></select></div>
+            <div class="cmp-row"><div class="sub">Legs</div>
+              <select class="col-sel" id="pcol1-legs" aria-label="Left model: legs color"></select>
+              <select class="col-sel" id="pcol2-legs" aria-label="Right model: legs color"></select></div>
+          </div>
+          <div class="row"><button id="cmpPlain" class="btn tiny" title="Right model: the left one's Base with no Accent, and the parts in their own colors">Right: same Base, plain</button>
+            <button id="cmpCopy" class="btn tiny" title="Right model: the same colors as the left one">Right: copy left</button></div>
         </div>
       </section>
     </aside>
 
     <section class="stage">
       <canvas id="view"></canvas>
+      <div id="cmpNames" class="cmp-names" hidden><span id="cmpName1"></span><span id="cmpName2"></span></div>
       <div id="loading">Loading...</div>
       <div id="status" class="status"></div>
     </section>
@@ -204,6 +237,6 @@
   "three/addons/":"./vendor/three/examples/jsm/"
 }}
 </script>
-<script type="module" src="app.js?v=198"></script>
+<script type="module" src="app.js?v=223"></script>
 </body>
 </html>

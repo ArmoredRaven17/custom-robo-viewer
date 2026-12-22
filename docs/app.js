@@ -10,7 +10,7 @@ import { BombAttack, PodAttack } from './throw.js?v=17';
 import { ParticleSystem } from './particles.js?v=2';
 import { Mover } from './move.js?v=5';
 import { effectInstance } from './attack.js?v=17';
-import * as Tint from './tint.js?v=97';
+import * as Tint from './tint.js?v=119';
 
 const SLOTS = ['gun', 'bomb', 'pod', 'legs'];
 // Player colour themes (the game gives each player one of four colours); icons from App Textures/Theme Icons.tif
@@ -922,7 +922,12 @@ function frame(dir = [0, 0.15, 1]) {
   box.min.y = Math.min(box.min.y, floorY + rig.position.y);     // bind-pose bounds can miss the posed feet
   const c = box.getCenter(new THREE.Vector3());
   const size = box.getSize(new THREE.Vector3()).length();
-  const d = new THREE.Vector3(...dir).normalize().multiplyScalar(size * 1.6);
+  let dist = size * 1.6;
+  if (compare.on) {                      // half the width: far enough back that the robo fits its half
+    const e = box.getSize(new THREE.Vector3());
+    dist = Math.max(dist, Math.max(e.x, e.z) * 1.15 / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * viewAspect()));
+  }
+  const d = new THREE.Vector3(...dir).normalize().multiplyScalar(dist);
   camera.position.copy(c).add(d);
   controls.target.copy(c);
   camera.near = size / 100;
@@ -932,10 +937,38 @@ function frame(dir = [0, 0.15, 1]) {
 
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
-  if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) {
+  if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio()))
     renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
+  const aspect = viewAspect();
+  if (h && camera.aspect !== aspect) { camera.aspect = aspect; camera.updateProjectionMatrix(); }
+}
+function viewAspect() { return canvas.clientWidth / (compare.on ? 2 : 1) / canvas.clientHeight; }
+
+// ---- View > Debug > Compare colors: a second model beside the first (Raven, 2026-12-22) ---------------------------------
+// The view is split in two halves drawn with the same camera: the same robo, parts, pose and angle, each in its own
+// colours (Tint.second). Offered on a local copy, or anywhere with ?debug in the address.
+const DEBUG = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || new URLSearchParams(location.search).has('debug');
+const compare = { on: false };
+function draw() {
+  if (!compare.on || !roboObj) { renderer.render(scene, camera); return; }
+  const w = canvas.clientWidth, h = canvas.clientHeight, half = w / 2;
+  const side = x => { renderer.setViewport(x, 0, half, h); renderer.setScissor(x, 0, half, h); renderer.render(scene, camera); };
+  renderer.setScissorTest(true);
+  side(0);
+  // the second model's Base: the body's other textures, put in for this draw only
+  const r = index.robos[state.robo], v = r.variants[Tint.second.colour] || r.variants[0], own = [];
+  eachMaterial(roboObj, m => {
+    const f = m.map && v.tex[m.map.name];
+    if (!f) return;
+    const t = tex(f);
+    t.name = m.map.name;
+    own.push([m, m.map]);
+    m.map = t;
+  });
+  try { Tint.drawSecond(state.robo, shownColour(), portColours(), () => side(half)); } finally {
+    for (const [m, t] of own) m.map = t;
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, w, h);
   }
 }
 
@@ -954,7 +987,7 @@ const clock = new THREE.Clock();
 function loop() {
   const dt = Math.min(clock.getDelta(), 0.1);
   if (!booted || loadHold > 0) { clock.getDelta(); requestAnimationFrame(loop); return; }   // held: no frames advance
-  if (window.__freeze) renderer.render(scene, camera);   // test hook: frames advance only through frameStep
+  if (window.__freeze) draw();   // test hook: frames advance only through frameStep
   else frameStep(dt);
   requestAnimationFrame(loop);
 }
@@ -978,7 +1011,7 @@ function frameStep(dt) {
   controls.autoRotateSpeed = 3.44;
   controls.update(dt);
   particles.update(dt);          // after the camera moves: the quads face this frame's camera
-  renderer.render(scene, camera);
+  draw();
 }
 
 function status(s) { $('status').textContent = s; }
@@ -1333,7 +1366,7 @@ function wireTint() {
     }
     pick($('accentSel'), T.on ? Tint.PRESETS.findIndex(p => p.hue === Math.round(T.hue)) : -1, T.on ? T.hue : null);
   };
-  const changed = () => { show(); if (roboObj) applyColour(); writeHash(); };
+  const changed = () => { tintShow(); if (roboObj) applyColour(); writeHash(); };
   $('accentSel').onchange = e => {
     const k = +e.target.value;
     if (k < 0) T.on = false;
@@ -1344,8 +1377,78 @@ function wireTint() {
     try { localStorage.setItem(PORT_KEY, portColours() ? '1' : '0'); } catch (e) { /* private mode */ }
     changed();
   };
-  tintShow = show;
-  show();
+  tintShow = () => { show(); compareShow(); };
+  wireCompare(option, pick, partOrder);
+  tintShow();
+}
+// The second model's own Base, Accent and part colours. Remembered in this browser, not in the address or load outs.
+const CMP_KEY = 'cr-compare';
+let compareShow = () => {};
+function wireCompare(option, pick, partOrder) {
+  if (!DEBUG) return;
+  $('debugOpts').hidden = false;
+  const S = Tint.second;
+  try {
+    const d = JSON.parse(localStorage.getItem(CMP_KEY) || 'null');
+    if (d) {
+      compare.on = !!d.on;
+      if (ROBO_COLOURS[d.colour]) S.colour = d.colour;
+      const p = Tint.PRESETS.find(q => q.hue === d.accent);
+      if (p) Object.assign(S.tint, { on: true, hue: p.hue });
+      for (const s of SLOTS) if (Tint.PART_LIST[(d.parts || {})[s]]) S.parts[s] = d.parts[s];
+    }
+  } catch (e) { /* private mode */ }
+  const accent = k => Object.assign(S.tint, Tint.DEFAULTS, k < 0 ? {} : { on: true, hue: Tint.PRESETS[k].hue });
+  const accentOf = t => (t.on ? Tint.PRESETS.findIndex(p => p.hue === Math.round(t.hue)) : -1);
+  $('swatches1').innerHTML = $('swatches2').innerHTML = ROBO_COLOURS.map((c, k) => `<button class="swatch" style="background:${c.css}" title="${c.name}" data-k="${k}"></button>`).join('');
+  // the left model's colours again, beside the right one's: each works its own control in the Robo and Parts panels
+  $('swatches1').querySelectorAll('.swatch').forEach((b, k) => b.onclick = () => $('swatches').children[k]?.click());
+  const pairs = [['accentSel1', 'accentSel'], ...SLOTS.map(s => ['pcol1-' + s, 'pcol-' + s])];
+  for (const [a, b] of pairs) {
+    $(a).innerHTML = $(b).innerHTML;
+    $(a).onchange = e => { $(b).value = e.target.value; $(b).dispatchEvent(new Event('change')); };
+  }
+  $('swatches2').querySelectorAll('.swatch').forEach(b => b.onclick = () => { S.colour = +b.dataset.k; changed(); });
+  $('accentSel2').innerHTML = $('accentSel').innerHTML;
+  $('accentSel2').onchange = e => { accent(+e.target.value); changed(); };
+  for (const s of SLOTS) {
+    $('pcol2-' + s).innerHTML = $('pcol-' + s).innerHTML;
+    $('pcol2-' + s).onchange = e => { S.parts[s] = +e.target.value; changed(); };
+  }
+  const show = () => {
+    const port = portColours();
+    $('optCompare').checked = compare.on;
+    $('secondPanel').hidden = $('cmpNames').hidden = !compare.on;
+    $('secondPort').hidden = !port;
+    $('swatches1').querySelectorAll('.swatch').forEach((b, k) => b.classList.toggle('on', k === state.colour));
+    $('swatches2').querySelectorAll('.swatch').forEach((b, k) => b.classList.toggle('on', k === S.colour));
+    const l = accentOf(Tint.tint);
+    pick($('accentSel1'), l, l < 0 ? null : Tint.tint.hue);
+    for (const s of SLOTS) { const k = Tint.partColour[s]; pick($('pcol1-' + s), k, k ? Tint.partHue(k) : null); }
+    const k = accentOf(S.tint);
+    pick($('accentSel2'), k, k < 0 ? null : S.tint.hue);
+    for (const s of SLOTS) pick($('pcol2-' + s), S.parts[s], S.parts[s] ? Tint.partHue(S.parts[s]) : null);
+    const name = (c, t) => { const a = accentOf(t); return ROBO_COLOURS[c].name + (port ? ' / ' + (a < 0 ? 'None' : Tint.PRESETS[a].name) : ''); };
+    $('cmpName1').textContent = name(state.colour, Tint.tint);
+    $('cmpName2').textContent = name(S.colour, S.tint);
+  };
+  const changed = () => {
+    show();
+    try {
+      localStorage.setItem(CMP_KEY, JSON.stringify({ on: compare.on, colour: S.colour, accent: S.tint.on ? S.tint.hue : null, parts: S.parts }));
+    } catch (e) { /* private mode */ }
+  };
+  $('optCompare').onchange = e => { compare.on = e.target.checked; changed(); resize(); reframe(); if (compare.on) $('secondPanel').scrollIntoView({ block: 'nearest' }); };
+  $('cmpPlain').onclick = () => {        // the first model's Base with no Accent, and the parts' own colours
+    S.colour = state.colour; accent(-1);
+    for (const s of SLOTS) S.parts[s] = 0;
+    changed();
+  };
+  $('cmpCopy').onclick = () => {
+    S.colour = state.colour; accent(accentOf(Tint.tint)); Object.assign(S.parts, Tint.partColour);
+    changed();
+  };
+  compareShow = show;
 }
 let tintShow = () => {};
 
@@ -1353,7 +1456,7 @@ function wire() {
   // one panel open at a time: opening one closes the others
   document.querySelectorAll('.panel-head').forEach(h => h.onclick = () => {
     const p = h.parentElement, open = p.dataset.open !== 'true';
-    document.querySelectorAll('.sidebar .panel').forEach(q => { q.dataset.open = 'false'; });
+    if (p.id !== 'secondPanel') document.querySelectorAll('.sidebar .panel:not(#secondPanel)').forEach(q => { q.dataset.open = 'false'; });
     p.dataset.open = open ? 'true' : 'false';
   });
   wheelSteps();
@@ -1428,7 +1531,7 @@ function wire() {
             pod: pick(all('pod')), legs: pick(all('legs')) });
   };
   $('shotBtn').onclick = () => {
-    renderer.render(scene, camera);
+    draw();
     const a = document.createElement('a');
     a.download = `${index.robos[state.robo].name.replace(/\W+/g, '_')}.png`;
     a.href = canvas.toDataURL('image/png');
