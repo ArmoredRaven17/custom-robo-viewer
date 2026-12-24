@@ -15,6 +15,7 @@
 // downward phase meets the floor the robo is grounded: vertical speed stripped, horizontal eased (x0.8 above 2 v).
 // Viewer stand-ins: the stick is neutral (moves go along the facing), the floor is flat and there are no walls.
 import * as THREE from 'three';
+import { withAdded } from './added.js?v=6';
 
 const TICK = 1 / 60;
 const K_POS = 0.01;
@@ -29,7 +30,7 @@ export class Mover {
   }
 
   async load() {
-    if (!this.data) this.data = await fetch('data/movement.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+    if (!this.data) this.data = await fetch('data/movement.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).then(d => withAdded('movement.json', d)).catch(() => null);
     return this.data;
   }
 

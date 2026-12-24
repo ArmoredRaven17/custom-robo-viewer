@@ -5,12 +5,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { GunAttack, EffectLib, setParticles } from './attack.js?v=17';
-import { BombAttack, PodAttack } from './throw.js?v=17';
+import { GunAttack, EffectLib, setParticles } from './attack.js?v=23';
+import { BombAttack, PodAttack } from './throw.js?v=23';
 import { ParticleSystem } from './particles.js?v=2';
-import { Mover } from './move.js?v=5';
-import { effectInstance } from './attack.js?v=17';
-import * as Tint from './tint.js?v=126';
+import { Mover } from './move.js?v=11';
+import { effectInstance } from './attack.js?v=23';
+import * as Tint from './tint.js?v=139';
+import { withAdded, addedBase, lookOf, ADDED } from './added.js?v=6';
 
 const SLOTS = ['gun', 'bomb', 'pod', 'legs'];
 // Player colour themes (the game gives each player one of four colours); icons from App Textures/Theme Icons.tif
@@ -386,7 +387,7 @@ mover.load();
 //  land:  one instance at the robo's floor position on landing.
 const legFx = { ramp: 0, boost: [], land: [], fx: null, id: -1 };
 async function legFxPrepare() {
-  const id = state.legs >= 0 && state.legs < 16 ? state.legs : 0;
+  const id = state.legs >= 0 ? state.legs : 0;
   if (legFx.id !== id) { legFx.fx = await fxLib.get('leg', id); legFx.id = id; }
   return legFx.fx;
 }
@@ -729,8 +730,13 @@ async function setPart(slot, id) {
   if (state[slot] !== id) return;
   if (partObj[slot]) return;             // changed away and back while loading: the other call already put this part on
   placeRoots(obj, p);
-  Tint.setPartId(slot, id);
-  eachMaterial(obj, (m, mesh) => { mesh.material = m.clone(); Tint.installTint(mesh.material, slot); });
+  const looks = [];                      // an added part's own paint (added.js): its materials show it, or a picked colour with its trim
+  eachMaterial(obj, (m, mesh) => {
+    const mat = mesh.material = m.clone(), look = lookOf(slot, id, m.map);
+    if (look) { mat.map = look.plain; looks.push({ mat, look }); }
+    Tint.installTint(mat, slot);
+  });
+  Tint.setPartId(slot, addedBase(slot, id), looks);
   obj.name = slot;
   partObj[slot] = obj;
   const clip = obj.userData.clips && obj.userData.clips[0];
@@ -965,7 +971,7 @@ function draw() {
     own.push([m, m.map]);
     m.map = t;
   });
-  try { Tint.drawSecond(state.robo, shownColour(), portColours(), () => side(half)); } finally {
+  try { Tint.drawSecond(state.robo, shownColour(), portOn('body'), portOn('part'), () => side(half)); } finally {
     for (const [m, t] of own) m.map = t;
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, w, h);
@@ -1022,6 +1028,7 @@ function status(s) { $('status').textContent = s; }
 // tipped-over can (the Can series).
 const MARKS = {
   illegal: { mark: '\u26A0\uFE0F', tip: 'Illegal: barred from restricted play in the game' },
+  added: { mark: '\uE0A1', tip: 'Illegal part that is not in the original game' },   // the same triangle in blue: ui/marks.woff, our own
   can: { mark: '\u{1F6E2}\uFE0F', tip: 'Can series' },   // oil drum: no can emoji matches the game's mark
 };
 function label(x) { const m = MARKS[x.tag]; return x.name + (m ? ' ' + m.mark : ''); }
@@ -1030,10 +1037,12 @@ function tip(x, plain = '') { const m = MARKS[x.tag]; return m ? (plain ? plain 
 // Every part is listed: the game's "illegal" flag only bars parts from restricted play, so the viewer shows them all
 // (still marked). They are listed in the game's customize-screen order (stats.json "menu_pos", from the DOL's part
 // menu lists, notes\stats.md), else in pack order.
+// The added parts are listed only with Custom Parts on (View > Port features)
+function partsOf(s) { return index.parts[s].filter(p => p.tag !== 'added' || portOn('custom')); }
 function partsInMenuOrder(s) {
   const st = stats && stats.parts && stats.parts[s];
   const pos = p => (st && st[p.id] && st[p.id].menu_pos != null ? st[p.id].menu_pos : 1e4 + p.id);
-  return [...index.parts[s]].sort((a, b) => pos(a) - pos(b));
+  return partsOf(s).sort((a, b) => pos(a) - pos(b));
 }
 function fillParts() {
   for (const s of SLOTS) {
@@ -1178,7 +1187,7 @@ setTheme(themeIndex());
 
 function writeHash() {
   const t = Tint.toHash();
-  const pc = portColours() ? Tint.partsToHash() : '';
+  const pc = portOn('part') ? Tint.partsToHash() : '';
   const h = `r=${state.robo}&c=${state.colour}&` + SLOTS.map(s => `${s}=${state[s]}`).join('&') + (t ? '&t=' + t : '') +
     (pc ? '&pc=' + pc : '');
   history.replaceState(null, '', '#' + h);
@@ -1191,8 +1200,19 @@ function writeHash() {
 // every change (and before a switch or leaving the page), so nothing needs saving by hand; clicking another switches to
 // it, pose and camera included. Kept in localStorage.
 const LO_KEY = 'cr-loadouts';
-/** The Accent and part colours on screen. Nothing with Port Colors off, so a load out keeps the ones it has. */
-const colourChoice = () => (portColours() ? { tint: Tint.toHash(), parts: Tint.partsToHash() } : {});
+/** The Accent and part colours on screen. Nothing for the ones switched off (View > Port features), so a load out keeps what it has. */
+const colourChoice = () => ({ ...(portOn('body') ? { tint: Tint.toHash() } : {}), ...(portOn('part') ? { parts: Tint.partsToHash() } : {}) });
+/** A load out's robo and parts as the switches allow: with Custom Parts off, an added part gives way to the one it is made from and
+ *  is remembered in the load out (custom), to come back when it is on again. */
+function partsShown(x) {
+  const st = { ...DEFAULT, ...x.state }, kept = { ...x.custom }, on = portOn('custom');
+  for (const s of SLOTS) {
+    if (!on && ADDED[s][st[s]]) { kept[s] = st[s]; st[s] = addedBase(s, st[s]); }
+    else if (on && kept[s] != null) { if (st[s] === addedBase(s, kept[s])) st[s] = kept[s]; delete kept[s]; }
+  }
+  x.custom = kept;
+  return st;
+}
 /** Show an Accent and part colours ('' or missing: the game's own). */
 function setColourChoice(tint, parts) {
   Tint.tint.on = false;
@@ -1258,7 +1278,7 @@ const loadouts = {
       attack.clear(); bombs.clear(); pods.clear(); returnHome();
       setColourChoice(x.tint, x.parts);
       tintShow();
-      await apply({ ...DEFAULT, ...x.state });
+      await apply(partsShown(x));
       if (x.pose && roboAnim.actions[x.pose]) { playMotion(x.pose, 0); $('motionSel').value = x.pose; updateDownLift(); }
       this.restoreCamera(x.camera);
     } finally { this.busy = false; setLoading(false); }
@@ -1270,7 +1290,7 @@ const loadouts = {
     const q = new URLSearchParams(location.hash.slice(1)), t = q.get('t') || '', pc = q.get('pc') || '';
     // colours count too: a link with its own does not write over a load out's (one saved before colours were kept takes them)
     const same = x => x && ['robo', 'colour', ...SLOTS].every(k => x.state[k] === fromHash[k]) &&
-      (!(t || pc) || x.tint === undefined || ((x.tint || '') === t && (x.parts || '') === pc));
+      (!(t || pc) || ((!portOn('body') || x.tint === undefined || x.tint === t) && (!portOn('part') || x.parts === undefined || x.parts === pc)));
     const hasHash = location.hash.length > 1;
     if (!this.list.length) { this.list.push({ name: 'Load Out 1', state: { ...fromHash } }); this.index = 0; return fromHash; }
     if (hasHash && !same(this.list[this.index])) {
@@ -1280,7 +1300,7 @@ const loadouts = {
     }
     const x = this.list[this.index];
     if (!(t || pc)) { setColourChoice(x.tint, x.parts); tintShow(); }
-    return { ...DEFAULT, ...x.state };
+    return partsShown(x);
   },
 };
 
@@ -1290,6 +1310,7 @@ function readHash() {
   if (q.has('r')) out.robo = Math.max(0, Math.min(index.robos.length - 1, +q.get('r') || 0));
   if (q.has('c')) out.colour = Math.max(0, Math.min(4, +q.get('c') || 0));
   for (const s of SLOTS) if (q.has(s)) out[s] = +q.get(s);
+  if (SLOTS.some(s => ADDED[s][out[s]])) { portShow('custom'); tintShow(); }   // a link with an added part
   return out;
 }
 
@@ -1345,13 +1366,29 @@ function wheelSteps() {
 }
 
 // ---- port colours (tint.js): the GC port's Base (the game's five colours) + Accent, on the robo's textures ------------
+// Port features (View) shows three switches: Custom Parts (the added parts), Body Colors (the Accent) and Part Colors. All
+// are remembered in this browser; a link, file or load out that uses one switches it on for this visit.
 const PORT_KEY = 'cr-port-colours';
-function portColours() { return $('optPortCol').checked; }
+const PORT = { custom: 'optCustom', body: 'optBodyCol', part: 'optPartCol' };
+function portOn(k) { return $('optPortCol').checked && $(PORT[k]).checked; }
+function portShow(k) {
+  if (!$('optPortCol').checked) for (const id of Object.values(PORT)) $(id).checked = false;   // only the one asked for
+  $('optPortCol').checked = $(PORT[k]).checked = true;
+}
 function wireTint() {
   const T = Tint.tint;
-  let stored = false;
-  try { stored = localStorage.getItem(PORT_KEY) === '1'; } catch (e) { /* private mode */ }
-  $('optPortCol').checked = stored || T.on || Object.values(Tint.partColour).some(k => k);
+  const stored = (key, d) => { try { return (localStorage.getItem(key) ?? d) === '1'; } catch (e) { return d === '1'; } };
+  const keep = () => {
+    try {
+      localStorage.setItem(PORT_KEY, $('optPortCol').checked ? '1' : '0');
+      for (const k in PORT) localStorage.setItem('cr-port-' + k, $(PORT[k]).checked ? '1' : '0');
+    } catch (e) { /* private mode */ }
+  };
+  const recall = () => { for (const k in PORT) $(PORT[k]).checked = stored('cr-port-' + k, k === 'custom' ? '0' : '1'); };
+  $('optPortCol').checked = stored(PORT_KEY, '0');
+  recall();
+  if (T.on) portShow('body');
+  if (Object.values(Tint.partColour).some(k => k)) portShow('part');
   // the colour lists: drop-downs with a dot of each colour (the Base keeps its five circles)
   const dot = hue => Tint.swatch(Math.round(hue));
   const option = (k, name, hue) => `<option value="${k}"${hue == null ? '' : ` style="--dot:${dot(hue)}"`}>${name}</option>`;
@@ -1359,42 +1396,48 @@ function wireTint() {
     sel.value = String(k);
     if (hue == null) sel.style.removeProperty('--dot'); else sel.style.setProperty('--dot', dot(hue));
   };
-  $('accentSel').innerHTML = option(-1, 'None') + Tint.PRESETS.map((p, k) => option(k, p.name, p.hue)).join('');
+  $('accentSel').innerHTML = option(-1, 'None') + Tint.ACCENTS.map((p, k) => option(k, p.name, p.hue)).join('');
   // Part Coloring: one colour per part. The values are the port's list indexes (Original = the part as the game has it,
   // the game's Red, Blue, Green and Yellow, then the Accents the game does not have); shown in the Accents' order,
   // round the hue wheel from red, White and Black last (Raven)
-  const partOrder = Tint.PRESETS.map(p => Tint.PART_LIST.findIndex((q, k) => k && q.hue === p.hue));
+  const partOrder = Tint.PRESETS.map(p => Tint.PART_LIST.findIndex((q, k) => k && q?.hue === p.hue));
   for (const s of SLOTS) {
     $('pcol-' + s).innerHTML = option(0, 'Original') + partOrder.map(k => option(k, Tint.PART_LIST[k].name, Tint.PART_LIST[k].hue)).join('');
     $('pcol-' + s).onchange = e => { Tint.partColour[s] = +e.target.value; changed(); };
   }
   const show = () => {
-    const on = portColours();
-    if (!on) T.on = false;
-    $('baseLabel').hidden = !on;
-    $('tintLab').hidden = !on;
+    const body = portOn('body'), part = portOn('part');
+    $('portOpts').hidden = !$('optPortCol').checked;
+    if (!body) T.on = false;
+    $('baseLabel').hidden = !body;
+    $('tintLab').hidden = !body;
     Tint.syncUniforms();
-    Tint.syncParts(on);
+    Tint.syncParts(part);
     for (const s of SLOTS) {
-      $('pcol-' + s).hidden = !on;
+      $('pcol-' + s).hidden = !part;
       const k = Tint.partColour[s];
       pick($('pcol-' + s), k, k ? Tint.partHue(k) : null);
     }
-    pick($('accentSel'), T.on ? Tint.PRESETS.findIndex(p => p.hue === Math.round(T.hue)) : -1, T.on ? T.hue : null);
+    pick($('accentSel'), T.on ? Tint.ACCENTS.findIndex(p => p.hue === Math.round(T.hue)) : -1, T.on ? T.hue : null);
   };
   const changed = () => { tintShow(); if (roboObj) applyColour(); writeHash(); };
   $('accentSel').onchange = e => {
     const k = +e.target.value;
     if (k < 0) T.on = false;
-    else Object.assign(T, Tint.DEFAULTS, { on: true, hue: Tint.PRESETS[k].hue });
+    else Object.assign(T, Tint.DEFAULTS, { on: true, hue: Tint.ACCENTS[k].hue });
     changed();
   };
-  $('optPortCol').onchange = () => {
-    try { localStorage.setItem(PORT_KEY, portColours() ? '1' : '0'); } catch (e) { /* private mode */ }
+  const switched = () => {
+    keep();
     const x = loadouts.list[loadouts.index];
-    if (portColours() && x) setColourChoice(x.tint, x.parts);   // back to the load out's own colours
-    changed();
+    if (x) setColourChoice(x.tint, x.parts);   // back to the load out's own colours; show() leaves out what is off
+    tintShow();
+    if (!x) { changed(); return; }
+    const st = partsShown(x);
+    if (SLOTS.some(s => st[s] !== state[s])) { attack.clear(); bombs.clear(); pods.clear(); apply(st); } else { fillParts(); changed(); }
   };
+  $('optPortCol').onchange = () => { if ($('optPortCol').checked) recall(); switched(); };
+  for (const k in PORT) $(PORT[k]).onchange = switched;
   tintShow = () => { show(); compareShow(); };
   wireCompare(option, pick, partOrder);
   tintShow();
@@ -1411,13 +1454,13 @@ function wireCompare(option, pick, partOrder) {
     if (d) {
       compare.on = !!d.on;
       if (ROBO_COLOURS[d.colour]) S.colour = d.colour;
-      const p = Tint.PRESETS.find(q => q.hue === d.accent);
+      const p = Tint.ACCENTS.find(q => q.hue === (d.accent === 403 ? 400 : d.accent));
       if (p) Object.assign(S.tint, { on: true, hue: p.hue });
       for (const s of SLOTS) if (Tint.PART_LIST[(d.parts || {})[s]]) S.parts[s] = d.parts[s];
     }
   } catch (e) { /* private mode */ }
-  const accent = k => Object.assign(S.tint, Tint.DEFAULTS, k < 0 ? {} : { on: true, hue: Tint.PRESETS[k].hue });
-  const accentOf = t => (t.on ? Tint.PRESETS.findIndex(p => p.hue === Math.round(t.hue)) : -1);
+  const accent = k => Object.assign(S.tint, Tint.DEFAULTS, k < 0 ? {} : { on: true, hue: Tint.ACCENTS[k].hue });
+  const accentOf = t => (t.on ? Tint.ACCENTS.findIndex(p => p.hue === Math.round(t.hue)) : -1);
   $('swatches1').innerHTML = $('swatches2').innerHTML = ROBO_COLOURS.map((c, k) => `<button class="swatch" style="background:${c.css}" title="${c.name}" data-k="${k}"></button>`).join('');
   // the left model's colours again, beside the right one's: each works its own control in the Robo and Parts panels
   $('swatches1').querySelectorAll('.swatch').forEach((b, k) => b.onclick = () => $('swatches').children[k]?.click());
@@ -1434,10 +1477,11 @@ function wireCompare(option, pick, partOrder) {
     $('pcol2-' + s).onchange = e => { S.parts[s] = +e.target.value; changed(); };
   }
   const show = () => {
-    const port = portColours();
+    const body = portOn('body'), part = portOn('part');
     $('optCompare').checked = compare.on;
     $('secondPanel').hidden = $('cmpNames').hidden = !compare.on;
-    $('secondPort').hidden = !port;
+    $('cmpAccent').hidden = !body;
+    document.querySelectorAll('.cmp-part').forEach(r => { r.hidden = !part; });
     $('swatches1').querySelectorAll('.swatch').forEach((b, k) => b.classList.toggle('on', k === state.colour));
     $('swatches2').querySelectorAll('.swatch').forEach((b, k) => b.classList.toggle('on', k === S.colour));
     const l = accentOf(Tint.tint);
@@ -1446,7 +1490,7 @@ function wireCompare(option, pick, partOrder) {
     const k = accentOf(S.tint);
     pick($('accentSel2'), k, k < 0 ? null : S.tint.hue);
     for (const s of SLOTS) pick($('pcol2-' + s), S.parts[s], S.parts[s] ? Tint.partHue(S.parts[s]) : null);
-    const name = (c, t) => { const a = accentOf(t); return ROBO_COLOURS[c].name + (port ? ' / ' + (a < 0 ? 'None' : Tint.PRESETS[a].name) : ''); };
+    const name = (c, t) => { const a = accentOf(t); return ROBO_COLOURS[c].name + (body ? ' / ' + (a < 0 ? 'None' : Tint.ACCENTS[a].name) : ''); };
     $('cmpName1').textContent = name(state.colour, Tint.tint);
     $('cmpName2').textContent = name(S.colour, S.tint);
   };
@@ -1484,6 +1528,8 @@ function wire() {
   };
   for (const s of SLOTS) $('sel-' + s).onchange = async e => {
     state[s] = +e.target.value;
+    const lo = loadouts.list[loadouts.index];
+    if (lo && lo.custom) delete lo.custom[s];      // another part was picked: the added one does not come back
     writeHash();
     if (s === 'gun') attack.clear();
     if (s === 'bomb') bombs.clear();
@@ -1544,7 +1590,7 @@ function wire() {
   });
   $('randBtn').onclick = () => {
     const pick = a => a[Math.floor(Math.random() * a.length)].id;
-    const all = s => index.parts[s];
+    const all = partsOf;
     apply({ robo: state.robo, colour: state.colour, gun: pick(all('gun')), bomb: pick(all('bomb')),
             pod: pick(all('pod')), legs: pick(all('legs')) });
   };
@@ -1572,7 +1618,9 @@ function wire() {
       const next = { ...DEFAULT };
       for (const k of ['robo', 'colour', ...SLOTS]) if (Number.isInteger(d[k])) next[k] = d[k];
       setColourChoice(typeof d.tint === 'string' ? d.tint : '', typeof d.parts === 'string' ? d.parts : '');
-      if (d.tint || d.parts) $('optPortCol').checked = true;   // as a link with colours does
+      if (d.tint) portShow('body');                // as a link with them does
+      if (d.parts) portShow('part');
+      if (SLOTS.some(s => ADDED[s][next[s]])) portShow('custom');
       tintShow();
       await apply(next);
     } catch (err) { status('Could not read that loadout: ' + err.message); }
@@ -1628,10 +1676,10 @@ function wire() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) loadouts.bank(); });
   addEventListener('hashchange', () => {
     const t = new URLSearchParams(location.hash.slice(1)).get('t');
-    if (t) { Tint.fromHash(t); $('optPortCol').checked = true; } else Tint.tint.on = false;
+    if (t) { Tint.fromHash(t); portShow('body'); } else Tint.tint.on = false;
     const pc = new URLSearchParams(location.hash.slice(1)).get('pc');
     Tint.partsFromHash(pc);
-    if (pc) $('optPortCol').checked = true;
+    if (pc) portShow('part');
     tintShow();
     apply(readHash());
   });
@@ -1701,8 +1749,8 @@ async function buildDummy() {
 }
 
 async function main() {
-  index = await (await fetch('data/index.json', { cache: 'no-cache' })).json();
-  stats = await fetch('data/stats.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  index = withAdded('index.json', await (await fetch('data/index.json', { cache: 'no-cache' })).json());
+  stats = await fetch('data/stats.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).then(d => withAdded('stats.json', d)).catch(() => null);
   sizeStatSprites();
   matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', sizeStatSprites);
   wire();

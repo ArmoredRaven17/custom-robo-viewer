@@ -1,5 +1,6 @@
 /* The game's own message font (message/font.out), converted to a web font by the extract tools; it lives in
    data/ like every other game-derived file. Characters it lacks fall back to the system font. */
+@font-face{font-family:"CR Marks";src:url("ui/marks.woff?v=2") format("woff");unicode-range:U+E0A1}   /* the added parts' mark: scripts/make_marks_font.py */
 @font-face{font-family:"CR Message";src:url("data/fonts/message_font.woff") format("woff");font-display:swap}
 :root{
   --bg:#3e3e3e; --bg1:#000; --bg2:#333; --hover:#2f2f2f; --cta:#19e0d2;
@@ -8,7 +9,7 @@
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{font-family:"CR Message","Segoe UI",system-ui,sans-serif;font-synthesis:none;background:var(--bg);color:var(--text);font-size:13px}
+body{font-family:"CR Marks","CR Message","Segoe UI",system-ui,sans-serif;font-synthesis:none;background:var(--bg);color:var(--text);font-size:13px}
 #app{display:flex;flex-direction:column;height:100%}
 .titlebar{display:flex;align-items:center;gap:8px;padding:8px 14px;background:var(--theme);border-bottom:1px solid #0008}
 /* Title bar: Raven's sheen (App Textures/TitleBackground.tif -> ui/title_bg.png, a grey vertical gradient)
@@ -196,7 +197,8 @@ button,select,input,textarea{font-family:inherit}
 #loading[hidden]{display:none}
 body.loading .sidebar{opacity:.5;pointer-events:none}
 .tint-lab{display:flex;flex-direction:column;gap:6px;margin-top:4px;padding-top:6px;border-top:1px solid var(--line)}
-.tint-lab[hidden],.panel .sub[hidden]{display:none}
+.sub-checks{display:flex;flex-direction:column;gap:6px;margin-left:18px}
+.sub-checks[hidden],.cmp-row[hidden],.tint-lab[hidden],.panel .sub[hidden]{display:none}
 /* colour lists: a dot of the colour picked on the closed list, and one by each name (an empty ring: no colour) */
 .panel .col-sel{padding-left:28px;background:radial-gradient(circle at 15px 50%,var(--dot,#1d1d1d) 5.5px,#ffffff90 6px 6.5px,transparent 7px) #1d1d1d}
 .col-sel option{--dot:initial}   /* Original / None: no colour, not the picked one inherited from the list */

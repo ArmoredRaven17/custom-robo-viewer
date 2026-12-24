@@ -17,7 +17,8 @@
 // Viewer stand-ins (not read): no walls, arena edge or aim steering; the target is the gun preview's sphere (hit
 // centre) with its feet on the floor; the blast animation rate (0.5 frames/tick) and the bomb's (1.5) are INFERRED.
 import * as THREE from 'three';
-import { effectInstance } from './attack.js?v=17';
+import { effectInstance } from './attack.js?v=23';
+import { withAdded } from './added.js?v=6';
 
 const TICK = 1 / 60;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -107,7 +108,7 @@ class ThrowBase {
   async load() {
     if (this.data) return this.data;
     const [atk] = await Promise.all([
-      fetch('data/' + this.file, { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null),
+      fetch('data/' + this.file, { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).then(d => withAdded(this.file, d)).catch(() => null),
       this.ctx.lib.load()]);
     if (atk) {
       const list = atk.bombs || atk.pods || [];

@@ -5,6 +5,8 @@ uses only data read from the game disc.
 
 - **Robo:** choose a body family, then one of its robos. Each robo shows the game's NORMAL / ARMOR / SPEED / OTHERS
   badge, its stat chart, its five colours (original, red, blue, green, yellow) and its description.
+- **Added parts:** Balor Gun, Banshee Bomb, Beira Pod and Macha Legs (blue triangle) are not in the original game. Shown with View > Port features > Custom Parts on. `docs/added.js`
+  makes them from the game's own parts as the data loads; `scripts/make_marks_font.py` makes the triangle.
 - **Parts:** equip a gun, bomb, pod and legs. Each part is placed where the game's battle code mounts it. A
   `< Part >` cycler shows each equipped part's stat chart and description.
 - **Animation:**

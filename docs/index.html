@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Custom Robo Viewer</title>
 <link rel="icon" type="image/png" href="data/ui/app_icon.png">
-<link rel="stylesheet" href="style.css?v=62">
+<link rel="stylesheet" href="style.css?v=65">
 </head>
 <body class="booting">
 <div id="app">
@@ -156,7 +156,12 @@
           <label class="check"><input type="checkbox" id="optWire"> Wireframe</label>
           <label class="check"><input type="checkbox" id="optTarget"> Target</label>
           <label class="check" title="Show the equipped pod's flight model hovering beside the robo"><input type="checkbox" id="optPod"> Show Pod</label>
-          <label class="check" title="Show the extras the GC port adds to the game, which Battle Revolution does not have: robo colours as a Base (the game's five colours) plus an Accent"><input type="checkbox" id="optPortCol"> Port features</label>
+          <label class="check" title="Show the extras the GC port adds to the game, each with its own switch below"><input type="checkbox" id="optPortCol"> Port features</label>
+          <div class="sub-checks" id="portOpts" hidden>
+            <label class="check" title="Four new illegal parts, marked with a blue triangle: Balor Gun, Banshee Bomb, Beira Pod and Macha Legs"><input type="checkbox" id="optCustom"> Custom Parts</label>
+            <label class="check" title="A second color for the robo, the Accent, over the game's five Base colors"><input type="checkbox" id="optBodyCol"> Body Colors</label>
+            <label class="check" title="A color for each part"><input type="checkbox" id="optPartCol"> Part Colors</label>
+          </div>
           <label class="range-row" title="Distance from the robo to the target">Distance <input type="range" id="targetDist" min="3" max="30" step="1" value="10"> <span id="targetDistVal">10</span></label>
           <div class="row"><button id="frontBtn" class="btn tiny">Front</button><button id="sideBtn" class="btn tiny">Side</button>
             <button id="backBtn" class="btn tiny">Back</button>
@@ -175,19 +180,19 @@
             <div class="row swatches" id="swatches1" title="Left model's Base"></div>
             <div class="row swatches" id="swatches2" title="Right model's Base"></div></div>
           <div class="cmp-port" id="secondPort">
-            <div class="cmp-row"><div class="sub">Accent</div>
+            <div class="cmp-row" id="cmpAccent"><div class="sub">Accent</div>
               <select class="col-sel" id="accentSel1" aria-label="Left model: accent"></select>
               <select class="col-sel" id="accentSel2" aria-label="Right model: accent"></select></div>
-            <div class="cmp-row"><div class="sub">Gun</div>
+            <div class="cmp-row cmp-part"><div class="sub">Gun</div>
               <select class="col-sel" id="pcol1-gun" aria-label="Left model: gun color"></select>
               <select class="col-sel" id="pcol2-gun" aria-label="Right model: gun color"></select></div>
-            <div class="cmp-row"><div class="sub">Bomb</div>
+            <div class="cmp-row cmp-part"><div class="sub">Bomb</div>
               <select class="col-sel" id="pcol1-bomb" aria-label="Left model: bomb color"></select>
               <select class="col-sel" id="pcol2-bomb" aria-label="Right model: bomb color"></select></div>
-            <div class="cmp-row"><div class="sub">Pod</div>
+            <div class="cmp-row cmp-part"><div class="sub">Pod</div>
               <select class="col-sel" id="pcol1-pod" aria-label="Left model: pod color"></select>
               <select class="col-sel" id="pcol2-pod" aria-label="Right model: pod color"></select></div>
-            <div class="cmp-row"><div class="sub">Legs</div>
+            <div class="cmp-row cmp-part"><div class="sub">Legs</div>
               <select class="col-sel" id="pcol1-legs" aria-label="Left model: legs color"></select>
               <select class="col-sel" id="pcol2-legs" aria-label="Right model: legs color"></select></div>
           </div>
@@ -215,7 +220,8 @@
   <p><b>AI Use:</b> Anthropic's <a href="https://claude.com/claude-code" target="_blank" rel="noopener">Claude Code</a> was used for decoding the ROMs, extracting assets, code generation and code assistance. <strong>However, this app was manually reviewed, tested, validated and revised by me.</strong></p>
   <p><b>Load Outs:</b> save a robo. All of its selections are saved.</p>
   <p><b>Robo:</b> pick the body, view its stats and description, and see its Normal, Speed and Armor versions where it has them.</p>
-  <p><b>Parts:</b> pick the gun, bomb, pod and legs, and view their stats and descriptions.</p>
+  <p><b>Parts:</b> pick the gun, bomb, pod and legs, and view their stats and descriptions. Custom Parts (under View, Port features) adds four new
+  illegal parts that are not in the original game, marked with a blue triangle (&#xE0A1;): Balor Gun, Banshee Bomb, Beira Pod and Macha Legs.</p>
   <p><b>Animation:</b> watch animations such as the parts unfolding, the pod in flight, idle, walking, running and each robo's own win and lose motions, with buttons for
   firing the gun, bomb and pod, and for jumping.</p>
   <p><b>View:</b> show the Oil Can target dummy, the Pod model, wireframe and floor grid, and reset or change the camera.</p>
@@ -237,6 +243,6 @@
   "three/addons/":"./vendor/three/examples/jsm/"
 }}
 </script>
-<script type="module" src="app.js?v=231"></script>
+<script type="module" src="app.js?v=249"></script>
 </body>
 </html>

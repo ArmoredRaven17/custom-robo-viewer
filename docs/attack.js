@@ -17,6 +17,7 @@
 // distance in front; there is no arena edge, no walls and no hit effects (the game's hit effect sets have no mesh).
 import * as THREE from 'three';
 import { Reaction } from './react.js?v=1';
+import { withAdded } from './added.js?v=6';
 
 const TICK = 1 / 60;
 const BAMS = (2 * Math.PI) / 65536;
@@ -151,7 +152,7 @@ export class EffectLib {
 
   async load() {
     if (!this.data) {
-      this.data = await fetch('data/effects.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+      this.data = await fetch('data/effects.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).then(d => withAdded('effects.json', d)).catch(() => null);
     }
     return this.data;
   }
@@ -162,7 +163,13 @@ export class EffectLib {
     if (this.cache.has(key)) return this.cache.get(key);
     const e = this.data && this.data[kind] && this.data[kind][String(id)];
     if (!e) return null;
-    const template = await this.loadGlb(e.glb);
+    let template = await this.loadGlb(e.glb);
+    if (e.blast_glb) {                            // an added part (added.js): the blast is another part's
+      const other = await this.loadGlb(e.blast_glb), both = new THREE.Group();
+      both.add(template.getObjectByName('proj'), other.getObjectByName('blast'));
+      both.userData.clips = [...(template.userData.clips || []).filter(c => c.name !== 'blast'), ...(other.userData.clips || []).filter(c => c.name === 'blast')];
+      template = both;
+    }
     const textures = {};
     template.traverse(o => {
       if (o.isMesh && o.material.map) textures[o.name] = o.material.map;
@@ -377,7 +384,7 @@ export class GunAttack {
   async load() {
     if (this.data) return this.data;
     const [atk, eff] = await Promise.all([
-      fetch('data/gun_attacks.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null),
+      fetch('data/gun_attacks.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).then(d => withAdded('gun_attacks.json', d)).catch(() => null),
       this.lib.load()]);
     if (atk && eff) this.data = { guns: Object.fromEntries(atk.guns.map(g => [g.id, g])) };
     return this.data;
